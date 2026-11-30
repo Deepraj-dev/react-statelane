@@ -259,7 +259,7 @@ export const docPages = {
       </>),
       section("field-subscriptions", "Subscribe to one field", <>
         <p>Use <code>subscribeField(key, listener)</code> when your listener needs one top-level value. A change to <code>status</code> skips title subscribers entirely. Direct subscriptions receive visible optimistic writes and rollbacks when they change the field.</p>
-        <p>This API is available in the <Link href="/docs/#install">repository build</Link>. Use <code>subscribeSelector</code> for values derived from multiple fields. See the <Link href="/benchmarks/">performance benchmarks</Link> for measured results.</p>
+        <p><code>subscribeField</code> requires React Statelane 0.2.0 or later. Use <code>subscribeSelector</code> for values derived from multiple fields. See the <Link href="/benchmarks/">performance benchmarks</Link> for measured results.</p>
         <CodeBlock label="subscribe-to-one-field.ts" code={fieldSubscription} />
       </>),
       section("state-shape", "Choose what belongs in the store", <>
@@ -290,7 +290,7 @@ export const docPages = {
       section("react-fields", "Read one field directly", <>
         <p>Use the scoped <code>useField(key)</code> hook inside a provider. If you already have a store, pass it to <code>useStoreField(store, key)</code>. Both subscribe only to the named field. For computed values, use a selector.</p>
         <CodeBlock lang="tsx" label="App.tsx · Field subscriptions" code={reactFieldSubscription} />
-        <p>These hooks are available in the <Link href="/docs/#install">repository build</Link>. In Next.js, keep a request-specific store inside the provider and seed it from server data.</p>
+        <p>These hooks require React Statelane 0.2.0 or later. In Next.js, keep a request-specific store inside the provider and seed it from server data.</p>
       </>),
       section("react-field-board", "Use field subscriptions on an issue board", <>
         <p>Add <code>issue-board.tsx</code> next to <code>App.tsx</code>. The board is keyed by issue ID, so each row can use <code>useField(id)</code>. Use a selector for the open count because it reads across the whole board.</p>
@@ -299,7 +299,7 @@ export const docPages = {
         <p>Click <strong>Mark Review keyboard navigation done</strong>. The changed row updates and the count drops from two to one. The other row's field subscription stays idle. See the <Link href="/benchmarks/">benchmarks</Link> for the same subscription pattern at larger board sizes.</p>
       </>),
       section("optimistic-saves", "Save edits optimistically", <>
-        <p>Try <code>runOptimistic</code> with a <Link href="/docs/#install">tarball built from the repository</Link>. Save this example as <code>App.tsx</code> in a React app. The scoped store holds the visible title and any failed save message.</p>
+        <p><code>runOptimistic</code> requires React Statelane 0.2.0 or later. Save this example as <code>App.tsx</code> in a React app. The scoped store holds the visible title and any failed save message.</p>
         <CodeBlock lang="tsx" label="optimistic-editor.tsx" code={reactOptimisticEditor} />
         <p>Click <strong>Save Ready</strong>, wait for it to finish, then click <strong>Try a failed save</strong>. The title changes to <strong>Shipped</strong> immediately, then returns to <strong>Ready</strong> when the request fails. Replace <code>simulateSave</code> with your application's save function.</p>
       </>),
@@ -328,7 +328,7 @@ export const docPages = {
         <CodeBlock lang="tsx" label="app/field-board/page.tsx" code={nextIssueBoardPage} />
         <CodeBlock lang="tsx" label="app/field-board/issue-board.tsx" code={issueBoardClient} />
         <p>Click <strong>Mark Check mobile navigation done</strong>. The open count drops to zero and <strong>Verify docs links</strong> stays done. In your app, load the project on the server and pass the resulting plain data. A different project ID mounts a fresh store.</p>
-        <p>Try this with a <Link href="/docs/#install">tarball built from the repository</Link>. Compare the same pattern in the <Link href="/docs/react/#react-field-board">React issue board</Link>.</p>
+        <p>This example requires React Statelane 0.2.0 or later. Compare the same pattern in the <Link href="/docs/react/#react-field-board">React issue board</Link>.</p>
       </>),
       section("isolation", "Mount two independent editors", <>
         <p>Keep <code>app/issue-editor.tsx</code> from above, then add this page. At <code>/issues</code>, editing one title leaves the other title alone because each editor mounts its own provider.</p>
@@ -352,7 +352,7 @@ export const docPages = {
       </>),
       section("network", "Connect the save request", <>
         <p><code>runOptimistic(store, patchOrUpdater, operation)</code> applies the edit before it calls your operation. It confirms the edit and returns the operation's result on success. A rejected promise or thrown error rolls the edit back and rejects with the original error.</p>
-        <p>This helper is available in the repository build. To try it before the next npm release, <Link href="/docs/#install">build and install the package tarball</Link>.</p>
+        <p>This helper requires React Statelane 0.2.0 or later.</p>
         <CodeBlock label="save-title.ts" code={saveTitle} />
         <p>Pass your save function as <code>send</code>. If it uses <code>fetch</code>, check <code>response.ok</code> and throw for unsuccessful responses. See the <Link href="/docs/react/#optimistic-saves">React editor</Link> and <Link href="/docs/nextjs/#optimistic-saves">Next.js page</Link> for examples.</p>
       </>),
@@ -408,11 +408,11 @@ export const docPages = {
           <dt><code>subscribeField(key, listener)</code></dt><dd>Observe visible changes to one top-level field and return an unsubscribe function. Available on <code>FieldStore</code>, the type returned by <code>createStore</code>.</dd>
         </dl>
         <p>See examples for <Link href="/docs/store/#snapshots">reading snapshots</Link>, <Link href="/docs/store/#commits">both commit forms</Link>, and <Link href="/docs/store/#subscriptions">snapshot and selector subscriptions</Link>.</p>
-        <p>See the <Link href="/docs/store/#field-subscriptions">direct field subscription example</Link> for the repository build.</p>
+        <p>See the <Link href="/docs/store/#field-subscriptions">direct field subscription example</Link> for usage in 0.2.0 or later.</p>
       </>),
       section("optimistic-api", "Optimistic edits", <>
         <dl>
-          <dt><code>runOptimistic(store, patchOrUpdater, operation)</code></dt><dd>Apply the patch immediately, confirm on success, and return the awaited operation result. Rolls back and rejects with the original error on failure. Available in the repository build.</dd>
+          <dt><code>runOptimistic(store, patchOrUpdater, operation)</code></dt><dd>Apply the patch immediately, confirm on success, and return the awaited operation result. Rolls back and rejects with the original error on failure. Added in 0.2.0.</dd>
           <dt><code>beginOptimistic(patchOrUpdater)</code></dt><dd>Apply a tentative patch and return its <code>OptimisticEdit</code> handle.</dd>
           <dt><code>edit.confirm()</code></dt><dd>Confirm the write wherever it still applies. Returns <code>true</code> on the first settlement and <code>false</code> if the handle was already settled.</dd>
           <dt><code>edit.rollback()</code></dt><dd>Remove the write from the pending state and reveal the surviving value. Returns the same settlement status as <code>confirm()</code>.</dd>

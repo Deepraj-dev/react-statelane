@@ -85,7 +85,7 @@ In your React app, render `<IssueEditor initialState={{ title: "Draft", status: 
 
 ### Subscribe to one field
 
-For one top-level value, the repository build provides `issue.useField("title")` inside a provider or `useStoreField(store, "title")` with an existing store. A status update skips the title subscription. For a value computed from multiple fields, use a selector.
+For one top-level value, React Statelane 0.2.0 adds `issue.useField("title")` inside a provider and `useStoreField(store, "title")` for an existing store. A status update skips the title subscription. For a value computed from multiple fields, use a selector.
 
 ```js
 const stop = store.subscribeField("title", (next, previous) => {
@@ -137,7 +137,7 @@ Writes are ordered per top-level field. If the newest pending write fails, the s
 
 ### Settle a save automatically
 
-`runOptimistic` applies a patch, runs your save function, and settles the edit based on the result. It is available in the repository build ahead of the next npm release.
+`runOptimistic` (added in 0.2.0) applies a patch, runs your save function, and settles the edit based on the result.
 
 ```js
 import { createStore, runOptimistic } from "react-statelane";
