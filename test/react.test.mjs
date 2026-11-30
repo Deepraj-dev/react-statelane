@@ -2,8 +2,8 @@ import { equal, throws } from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { createStore } from "statelane";
-import { createStoreContext, useStoreSelector } from "statelane/react";
+import { createStore } from "react-statelane";
+import { createStoreContext, useStoreSelector } from "react-statelane/react";
 
 test("an existing store renders its initial snapshot on the server", () => {
   const store = createStore({ title: "Seed" });

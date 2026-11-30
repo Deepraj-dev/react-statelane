@@ -5,7 +5,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const directory = fileURLToPath(new URL("./out", import.meta.url));
-const port = Number(process.env.STATELANE_SHOWCASE_PORT ?? 4318);
+const port = Number(process.env.REACT_STATELANE_SHOWCASE_PORT ?? 4318);
 const mime = new Map([
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],

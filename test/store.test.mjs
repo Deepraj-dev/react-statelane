@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, notEqual, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { createStore } from "statelane";
+import { createStore } from "react-statelane";
 
 test("a multi-field commit emits a single consistent snapshot", () => {
   const store = createStore({ status: "open", assignee: null });

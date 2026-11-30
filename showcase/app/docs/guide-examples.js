@@ -1,4 +1,4 @@
-export const readSnapshots = `import { createStore } from "statelane";
+export const readSnapshots = `import { createStore } from "react-statelane";
 
 const store = createStore({ title: "Draft" });
 const save = store.beginOptimistic({ title: "Ready" });
@@ -11,7 +11,7 @@ save.confirm();
 console.log(store.getConfirmedSnapshot().title); // Ready
 console.log(store.getInitialSnapshot().title);   // Draft`;
 
-export const commitFields = `import { createStore } from "statelane";
+export const commitFields = `import { createStore } from "react-statelane";
 
 const store = createStore({ status: "open", assignee: "", revision: 0 });
 
@@ -21,7 +21,7 @@ store.commit(({ revision }) => ({ revision: revision + 1 }));
 console.log(store.getSnapshot());
 // { status: "assigned", assignee: "Riya", revision: 1 }`;
 
-export const subscriptions = `import { createStore } from "statelane";
+export const subscriptions = `import { createStore } from "react-statelane";
 
 const store = createStore({ title: "Draft", status: "open" });
 const stopVisible = store.subscribe((next, previous) => {
@@ -45,8 +45,8 @@ stopStatus();
 stopConfirmed();
 stopVisible();`;
 
-export const existingReactStore = `import { createStore } from "statelane";
-import { useStoreSelector } from "statelane/react";
+export const existingReactStore = `import { createStore } from "react-statelane";
+import { useStoreSelector } from "react-statelane/react";
 
 // One shared instance for this browser-only React app.
 const store = createStore({ title: "Draft", status: "open" });
@@ -65,7 +65,7 @@ export default function App() {
   );
 }`;
 
-export const saveTitle = `import type { Store } from "statelane";
+export const saveTitle = `import type { Store } from "react-statelane";
 
 export async function saveTitle(
   store: Store<{ title: string }>,
@@ -84,7 +84,7 @@ export async function saveTitle(
   edit.confirm();
 }`;
 
-export const settleEdit = `import { createStore } from "statelane";
+export const settleEdit = `import { createStore } from "react-statelane";
 
 const store = createStore({ revision: 0 });
 const edit = store.beginOptimistic(({ revision }) => ({
@@ -96,7 +96,7 @@ console.log(edit.rollback());             // true
 console.log(store.getSnapshot().revision); // 0
 console.log(edit.confirm());              // false: already settled`;
 
-export const attachStorage = `import { createStore, persistStore, type StateStorage } from "statelane";
+export const attachStorage = `import { createStore, persistStore, type StateStorage } from "react-statelane";
 
 const records = new Map<string, string>();
 const storage: StateStorage = {
@@ -127,7 +127,7 @@ export const typedStore = `import {
   createStore,
   type Equality, type OptimisticEdit, type Selector,
   type Snapshot, type StatePatch, type Store, type StoreOptions,
-} from "statelane";
+} from "react-statelane";
 
 type Issue = { title: string; tags: string[] };
 const options: StoreOptions = {

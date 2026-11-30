@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { createStore } from "statelane";
+import { createStore } from "react-statelane";
 
 const responseOrders = [
   [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],

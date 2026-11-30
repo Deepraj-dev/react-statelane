@@ -5,7 +5,7 @@ import "./docs.css";
 import "./motion.css";
 
 export const metadata = {
-  title: { default: "Statelane — React State Management", template: "%s | Statelane" },
+  title: { default: "React Statelane — React State Management", template: "%s | React Statelane" },
   description: "A React state management library with optimistic updates, scoped providers, and versioned persistence.",
   icons: { icon: "/icon.png" },
 };

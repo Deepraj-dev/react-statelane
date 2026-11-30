@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Statelane App Router example",
+  title: "React Statelane App Router example",
   icons: { icon: "data:," },
 };
 

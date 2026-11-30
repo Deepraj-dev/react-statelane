@@ -1,10 +1,10 @@
 import { BookOpen, GitFork } from "lucide-react";
 import Link from "next/link";
 
-const sourceUrl = "https://github.com/Deepraj-dev/statelane";
+const sourceUrl = "https://github.com/Deepraj-dev/react-statelane";
 
 function Wordmark() {
-  return <><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>Statelane</span></>;
+  return <><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>React Statelane</span></>;
 }
 
 export function SiteHeader({ docs = false }) {
@@ -13,7 +13,7 @@ export function SiteHeader({ docs = false }) {
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
         <div className="wrap header-inner">
-          <Link className="wordmark" href="/" aria-label="Statelane home"><Wordmark /></Link>
+          <Link className="wordmark" href="/" aria-label="React Statelane home"><Wordmark /></Link>
           <nav aria-label="Main navigation">
             <Link href="/docs/" aria-current={docs ? "page" : undefined}>Docs</Link>
             <Link href="/#design">How it works</Link>
@@ -29,7 +29,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="wrap footer-inner">
-        <Link className="wordmark" href="/" aria-label="Statelane home"><Wordmark /></Link>
+        <Link className="wordmark" href="/" aria-label="React Statelane home"><Wordmark /></Link>
         <span>TypeScript state management for React</span>
         <nav aria-label="Footer navigation">
           <Link href="/docs/"><BookOpen size={16} aria-hidden="true" /> Docs</Link>

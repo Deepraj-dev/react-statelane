@@ -6,7 +6,7 @@ export default async function Page({ searchParams }) {
 
   return (
     <main>
-      <h1>Statelane issue editor</h1>
+      <h1>React Statelane issue editor</h1>
       <IssueEditor
         key={title}
         name="Primary issue"

@@ -1,10 +1,20 @@
 {
-  "name": "statelane",
+  "name": "react-statelane",
   "version": "0.1.0",
-  "private": true,
-  "description": "A TypeScript state store for React applications",
+  "description": "TypeScript state management for React and Next.js with order-safe optimistic updates and versioned persistence",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Deepraj-dev/react-statelane.git"
+  },
+  "homepage": "https://github.com/Deepraj-dev/react-statelane#readme",
+  "bugs": {
+    "url": "https://github.com/Deepraj-dev/react-statelane/issues"
+  },
+  "keywords": ["react", "nextjs", "state-management", "optimistic-updates", "typescript"],
   "type": "module",
   "sideEffects": false,
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -21,8 +31,13 @@
   "engines": {
     "node": ">=20"
   },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "tsc",
+    "prepack": "npm run build",
     "typecheck": "tsc --ignoreConfig --noEmit --strict --exactOptionalPropertyTypes --module nodenext test/types.ts",
     "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
     "example:dev": "npm run build && next dev examples/next-app",

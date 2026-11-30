@@ -9,7 +9,7 @@ import {
 
 const section = (id, title, content) => ({ id, title, content });
 
-const firstStore = `import { createStore } from "statelane";
+const firstStore = `import { createStore } from "react-statelane";
 
 type Issue = { title: string; status: "open" | "done" };
 const store = createStore<Issue>({ title: "Draft", status: "open" });
@@ -23,7 +23,7 @@ store.commit({ title: "Ready" }); // Silent for this subscriber
 store.commit({ status: "done" }); // Logs "done"
 unsubscribe();`;
 
-const quickstartReact = `import { createStoreContext } from "statelane/react";
+const quickstartReact = `import { createStoreContext } from "react-statelane/react";
 
 type Issue = { title: string; status: "open" | "done" };
 const issue = createStoreContext<Issue>();
@@ -59,7 +59,7 @@ export default function App() {
 
 const quickstartNextEditor = `"use client";
 
-import { createStoreContext } from "statelane/react";
+import { createStoreContext } from "react-statelane/react";
 
 export type Issue = { title: string; status: "open" | "done" };
 const issue = createStoreContext<Issue>();
@@ -107,7 +107,7 @@ export default function Page() {
 const reactScope = `"use client";
 
 import type { ReactNode } from "react";
-import { createStoreContext } from "statelane/react";
+import { createStoreContext } from "react-statelane/react";
 
 type Issue = { title: string; status: "open" | "done" };
 export const issue = createStoreContext<Issue>();
@@ -141,8 +141,8 @@ export default function App() {
 
 const persistence = `"use client";
 
-import type { PersistOptions, PersistPhase } from "statelane";
-import { createStoreContext, useStorePersistence } from "statelane/react";
+import type { PersistOptions, PersistPhase } from "react-statelane";
+import { createStoreContext, useStorePersistence } from "react-statelane/react";
 
 type Settings = { theme: "light" | "dark"; selectedIssue: string };
 const settings = createStoreContext<Settings>();
@@ -198,26 +198,23 @@ export default function Preferences() {
 export const docPages = {
   quickstart: {
     title: "Quickstart",
-    description: "Install Statelane, create a typed store, then use it in React or the Next.js App Router.",
+    description: "Install React Statelane, create a typed store, then use it in React or the Next.js App Router.",
     sections: [
       section("start-here", "Choose your example", <>
-        <p>Statelane holds shared application state in a store. A component reads a value with a selector and changes state by calling a store method.</p>
+        <p>React Statelane holds shared application state in a store. A component reads a value with a selector and changes state by calling a store method.</p>
         <ul className="docs-example-links">
           <li><a href="#first-store">TypeScript</a> to try a store from the console.</li>
           <li><a href="#react-example">React</a> to share a store across components.</li>
           <li><a href="#nextjs-example">Next.js</a> to start a client store with server data.</li>
         </ul>
       </>),
-      section("install", "Install from the repository", <>
-        <p>From the <a href="https://github.com/Deepraj-dev/statelane">Statelane checkout</a>, build and pack the library. Use Node.js 20 or later for the core and Node.js 20.9 or later for the Next.js examples.</p>
-        <CodeBlock lang="shell" label="Terminal · Statelane checkout" code={`npm ci
-npm run build
-npm pack`} />
-        <p>From your app, install the resulting tarball. Adjust the path to match where you cloned Statelane.</p>
+      section("install", "Install React Statelane", <>
+        <p>From your app directory, install the package. Use Node.js 20 or later for the core and React 18 or 19 for the React examples.</p>
         <InstallTabs
-          npm={<CodeBlock lang="shell" label="Terminal · your app" code="npm install ../statelane/statelane-0.1.0.tgz" />}
-          pnpm={<CodeBlock lang="shell" label="Terminal · your app" code="pnpm add ../statelane/statelane-0.1.0.tgz" />}
+          npm={<CodeBlock lang="shell" label="Terminal · your app" code="npm install react-statelane" />}
+          pnpm={<CodeBlock lang="shell" label="Terminal · your app" code="pnpm add react-statelane" />}
         />
+        <p>To test a <a href="https://github.com/Deepraj-dev/react-statelane">local checkout</a>, run <code>npm ci</code> and <code>npm pack</code> in the checkout, then install the tarball from your app directory.</p>
       </>),
       section("first-store", "Create your first store", <>
         <p>Pass initial values to <code>createStore</code>. The state type controls which keys and values a patch accepts. Return an updated value from a functional patch when it depends on the current snapshot.</p>
@@ -362,7 +359,7 @@ npm pack`} />
     description: "Public entry points, return values, and lifecycle behavior.",
     sections: [
       section("core-api", "Core store", <>
-        <p>Import <code>createStore&lt;State&gt;(initialState, options?)</code> from <code>statelane</code>. It returns a <code>Store&lt;State&gt;</code>. Set <code>onSubscriberError</code> in <code>StoreOptions</code> to handle errors thrown by subscribers.</p>
+        <p>Import <code>createStore&lt;State&gt;(initialState, options?)</code> from <code>react-statelane</code>. It returns a <code>Store&lt;State&gt;</code>. Set <code>onSubscriberError</code> in <code>StoreOptions</code> to handle errors thrown by subscribers.</p>
         <dl>
           <dt><code>getSnapshot()</code></dt><dd>The current immutable visible snapshot.</dd>
           <dt><code>getInitialSnapshot()</code></dt><dd>The stable snapshot created at initialization.</dd>
@@ -384,7 +381,7 @@ npm pack`} />
         <p>See <Link href="/docs/optimistic-updates/#settlement">functional patches and repeat settlement</Link> or <Link href="/docs/optimistic-updates/#network">connecting a network request</Link>.</p>
       </>),
       section("react-api", "React entry point", <>
-        <p>Import these helpers from <code>statelane/react</code>. Wrap interactive Next.js entries in a client boundary.</p>
+        <p>Import these helpers from <code>react-statelane/react</code>. Wrap interactive Next.js entries in a client boundary.</p>
         <dl>
           <dt><code>createStoreContext&lt;State&gt;()</code></dt><dd>Returns <code>Provider</code>, <code>useStore</code>, and <code>useSelector</code> bound to one context.</dd>
           <dt><code>Provider</code></dt><dd>Takes <code>initialState</code> and <code>children</code>. It reads the seed on mount.</dd>

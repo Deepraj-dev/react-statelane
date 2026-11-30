@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createStoreContext, useStorePersistence } from "statelane/react";
+import { createStoreContext, useStorePersistence } from "react-statelane/react";
 
 const issue = createStoreContext();
 const selectTitle = (state) => state.title;
 const selectStatus = (state) => ({ status: state.status });
 const equalStatus = (previous, current) => previous.status === current.status;
 const preferenceStorage = {
-  key: "statelane:issue-editor-preferences",
+  key: "react-statelane:issue-editor-preferences",
   keys: ["showSaveHelp"],
   version: 2,
   storage: () => window.localStorage,

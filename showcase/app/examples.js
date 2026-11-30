@@ -1,4 +1,4 @@
-export const overlappingSaves = `import { createStore } from "statelane";
+export const overlappingSaves = `import { createStore } from "react-statelane";
 
 const issue = createStore({ title: "Draft" });
 

@@ -77,7 +77,7 @@ export default function Home() {
         </div>
         <section className="wrap features-section" aria-labelledby="features-title">
           <div className="section-heading">
-            <h2 id="features-title">What Statelane handles</h2>
+            <h2 id="features-title">What React Statelane handles</h2>
             <Link className="reference-link" href="/docs/api/"><Code2 size={17} aria-hidden="true" /> API reference</Link>
           </div>
           <div className="feature-grid">
@@ -97,7 +97,7 @@ export default function Home() {
               <p>In the <a href="#save-example">TypeScript example</a>, an issue starts as <strong>Draft</strong>. The user renames it to <strong>Ready</strong> (Save A) and then to <strong>Shipped</strong> (Save B) while Save A is still pending.</p>
               <p>Save B succeeds first. Save A fails later, and the title stays <strong>Shipped</strong>. Restoring the whole state from before Save A would bring back <strong>Draft</strong>.</p>
               <h3>Conflict resolution by field</h3>
-              <p>Statelane tracks writes in client order for each top-level field. Confirming a write sets a fallback value. Rejecting one removes its contribution and reveals the latest surviving write.</p>
+              <p>React Statelane tracks writes in client order for each top-level field. Confirming a write sets a fallback value. Rejecting one removes its contribution and reveals the latest surviving write.</p>
               <h3>What your app owns</h3>
               <p>Put independently edited values in separate fields. Your app still controls network requests, retries, and how to handle conflicts reported by the server.</p>
               <Link className="button button-outline" href="/docs/optimistic-updates/">Read the optimistic updates guide</Link>
@@ -118,7 +118,7 @@ export default function Home() {
           <p className="verification-note"><strong>48 tested response scenarios.</strong> The core suite checks every response order and success or failure combination for three overlapping edits.</p>
         </section>
         <section className="wrap start-section" aria-labelledby="start-title">
-          <h2 id="start-title">Use Statelane in your app</h2>
+          <h2 id="start-title">Use React Statelane in your app</h2>
           <div className="start-grid">
             {gettingStarted.map(([href, title, description]) => (
               <Link href={href} className="start-card" key={href}>

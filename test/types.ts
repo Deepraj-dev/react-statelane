@@ -1,5 +1,5 @@
-import { createStore, persistStore } from "statelane";
-import { createStoreContext, useStorePersistence, useStoreSelector } from "statelane/react";
+import { createStore, persistStore } from "react-statelane";
+import { createStoreContext, useStorePersistence, useStoreSelector } from "react-statelane/react";
 
 const store = createStore<{ count: number; tags: string[]; title?: string }>({
   count: 0,

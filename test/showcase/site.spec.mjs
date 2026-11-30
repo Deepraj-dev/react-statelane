@@ -26,10 +26,10 @@ test("docs installation tabs work with a keyboard and copy commands", async ({ p
   await npm.focus();
   await npm.press("ArrowRight");
   const panel = page.getByRole("tabpanel", { name: "pnpm" });
-  await expect(panel).toContainText("pnpm add");
+  await expect(panel).toContainText("pnpm add react-statelane");
   await panel.getByRole("button", { name: "Copy code" }).click();
   await expect(panel.getByRole("status")).toHaveText("Copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("pnpm add");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("pnpm add react-statelane");
 });
 
 test("quickstart links to complete React and Next.js examples", async ({ page }) => {

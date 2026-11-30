@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
-import { createStore, persistStore } from "statelane";
+import { createStore, persistStore } from "react-statelane";
 
 function memoryStorage(initial = null) {
   let value = initial;

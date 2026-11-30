@@ -40,7 +40,7 @@ export function createStoreContext<State extends object>() {
 
   function useStore(): Store<State> {
     const store = useContext(StoreContext);
-    if (!store) throw new Error("Statelane hooks must be used inside their store Provider");
+    if (!store) throw new Error("React Statelane hooks must be used inside their store Provider");
     return store;
   }
 

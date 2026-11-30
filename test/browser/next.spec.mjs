@@ -99,7 +99,7 @@ test("the saved preference survives reload while issue fields use the server see
 });
 
 test("the browser restores and rewrites an older preference after hydration", async ({ page }) => {
-  const key = "statelane:issue-editor-preferences";
+  const key = "react-statelane:issue-editor-preferences";
   await page.goto("/");
   await page.evaluate((storageKey) => {
     localStorage.setItem(storageKey, JSON.stringify({ version: 1, state: { showHelp: false } }));

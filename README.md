@@ -1,10 +1,10 @@
-# Statelane
+# React Statelane
 
-Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. The showcase explains the design choices behind each feature and walks through an overlapping-save scenario.
+React Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. The showcase explains the design choices behind each feature and walks through an overlapping-save scenario.
 
 ## The problem
 
-An issue starts with the title “Draft.” A user renames it to “Ready,” then to “Shipped” before the first save responds. The second save succeeds and the first fails late. Restoring the snapshot taken before the first save would put “Draft” back on screen. Statelane keeps “Shipped” by resolving each edit in the context of newer writes.
+An issue starts with the title “Draft.” A user renames it to “Ready,” then to “Shipped” before the first save responds. The second save succeeds and the first fails late. Restoring the snapshot taken before the first save would put “Draft” back on screen. React Statelane keeps “Shipped” by resolving each edit in the context of newer writes.
 
 ## Features and the problems they address
 
@@ -20,14 +20,20 @@ An issue starts with the title “Draft.” A user renames it to “Ready,” th
 | Next.js App Router integration | Implemented | A client provider can initialize from server data and hydrate with a matching snapshot, with independent stores across requests. |
 | Selective, versioned persistence | Implemented | Chosen fields survive reloads and migrate when their format changes. The React hook reads browser storage after hydration. |
 
-The store replaces top-level fields, and each field is one unit of conflict resolution. Put independently edited values in separate fields. Statelane owns client-side update ordering, and the application owns network requests and server-side conflict handling.
+The store replaces top-level fields, and each field is one unit of conflict resolution. Put independently edited values in separate fields. React Statelane owns client-side update ordering, and the application owns network requests and server-side conflict handling.
+
+## Install
+
+```sh
+npm install react-statelane
+```
+
+React Statelane ships ES modules. Use Node.js 20 or later for the core, and React 18 or 19 for the React entry point.
 
 ## Try the core
 
-Run `npm ci` and `npm test` on Node.js 20 or later. The tests exercise the compiled entry point and the public TypeScript types.
-
 ```ts
-import { createStore } from "statelane";
+import { createStore } from "react-statelane";
 
 type Issue = { title: string; status: "open" | "done"; revision: number };
 const issue = createStore<Issue>({ title: "Draft", status: "open", revision: 0 });
@@ -42,12 +48,12 @@ issue.commit(({ revision }) => ({ status: "done", revision: revision + 1 }));
 unsubscribe();
 ```
 
-The example logs `done` once. Selector subscriptions use `Object.is` by default and accept an equality function for selected objects. A commit is synchronous and accepts a top-level patch or a pure function that returns one. State uses JSON data in plain objects and dense arrays. Statelane copies and freezes input values, preserves unchanged branches, and keeps the initial snapshot stable across commits.
+The example logs `done` once. Selector subscriptions use `Object.is` by default and accept an equality function for selected objects. A commit is synchronous and accepts a top-level patch or a pure function that returns one. State uses JSON data in plain objects and dense arrays. React Statelane copies and freezes input values, preserves unchanged branches, and keeps the initial snapshot stable across commits.
 
 ## Optimistic saves
 
 ```ts
-import { createStore } from "statelane";
+import { createStore } from "react-statelane";
 
 const issue = createStore({ title: "Draft" });
 const firstSave = issue.beginOptimistic({ title: "Ready" });
@@ -72,7 +78,7 @@ Create a typed scope in a client module, then mount its provider with the initia
 ```tsx
 "use client";
 
-import { createStoreContext } from "statelane/react";
+import { createStoreContext } from "react-statelane/react";
 
 type Issue = { title: string; status: "open" | "done" };
 const issue = createStoreContext<Issue>();
@@ -107,8 +113,8 @@ In the production example, updating the title added one title render and zero st
 Pass a stable configuration to `useStorePersistence` from a client component. It attaches persistence in a React effect, after hydration, and cleans up the subscription when the component unmounts. In the example, only the help preference survives reload. The title and status come from the server seed.
 
 ```ts
-import type { PersistOptions, Store } from "statelane";
-import { useStorePersistence } from "statelane/react";
+import type { PersistOptions, Store } from "react-statelane";
+import { useStorePersistence } from "react-statelane/react";
 
 type Preferences = { theme: "light" | "dark"; activeIssue: string };
 
@@ -145,6 +151,10 @@ Persistence tracks confirmed state. An optimistic value becomes eligible for sto
 Use `npm run showcase:dev` to open the showcase in development, or run `npm run showcase:build` and `npm run showcase:preview` to serve the static export. The homepage walks through the response order and explains the design tradeoffs. Open `/docs/` for installation instructions, guides, and the API reference.
 
 Run `npm run test:showcase` after installing the Playwright browser to verify the homepage walkthrough, direct documentation routes, navigation, and code copying.
+
+## Development
+
+Run `npm ci` and `npm test` from the checkout. To package a local build, run `npm pack`. It compiles the library and creates an installable tarball.
 
 ## Delivery stages
 

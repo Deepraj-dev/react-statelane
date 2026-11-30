@@ -142,6 +142,12 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible { outline: 3
   .save-walkthrough li { grid-template-columns: minmax(0, 1fr); }
   .timeline-title { display: flex; align-items: baseline; gap: 0.45rem; }
 }
+@media (max-width: 400px) {
+  :root { --header-height: 5.5rem; }
+  .header-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; }
+  .header-inner nav { grid-column: 1 / -1; grid-row: 2; }
+  .header-source { grid-column: 2; grid-row: 1; }
+}
 @media (pointer: coarse) {
   .header-inner a, .footer-inner nav a { min-block-size: 2.75rem; }
 }
