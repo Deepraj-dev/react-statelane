@@ -1,8 +1,13 @@
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/jetbrains-mono";
+import { ThemeProvider } from "next-themes";
+import { CursorTrail } from "./cursor-trail.jsx";
+import "./theme.css";
 import "./showcase.css";
 import "./docs.css";
 import "./motion.css";
+
+const defaultTheme = "dark";
 
 export const metadata = {
   title: { default: "React Statelane — React State Management", template: "%s | React Statelane" },
@@ -12,8 +17,13 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <body>{children}</body>
+    <html lang="en" data-scroll-behavior="smooth" data-theme={defaultTheme} suppressHydrationWarning>
+      <body>
+        <ThemeProvider defaultTheme={defaultTheme} storageKey="react-statelane-theme" disableTransitionOnChange>
+          {children}
+          <CursorTrail />
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

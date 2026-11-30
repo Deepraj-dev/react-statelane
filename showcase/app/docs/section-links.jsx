@@ -31,7 +31,9 @@ export function SectionLinks({ links, trackScroll = false }) {
     const scrollKeys = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
     function measure(scrollY) {
-      headingGap = Number.parseFloat(getComputedStyle(entries[0].heading).scrollMarginBlockStart) || 0;
+      const scrollPadding = Number.parseFloat(getComputedStyle(page).scrollPaddingBlockStart) || 0;
+      const scrollMargin = Number.parseFloat(getComputedStyle(entries[0].heading).scrollMarginBlockStart) || 0;
+      headingGap = scrollPadding + scrollMargin;
       activationOffset = headingGap + 12;
       viewportHeight = page.clientHeight;
       scrollEnd = page.scrollHeight - viewportHeight;

@@ -9,11 +9,87 @@ test("the homepage walks through overlapping saves and links to the guide", asyn
   await expect(walkthrough).toContainText(/Draft.*Ready.*Save A.*Shipped.*Save B/);
   await expect(walkthrough.getByRole("link", { name: "TypeScript example" })).toHaveAttribute("href", "#save-example");
   const timeline = page.getByRole("list", { name: "Overlapping saves timeline" });
-  await expect(timeline.getByRole("listitem")).toHaveCount(4);
-  await expect(timeline.getByRole("listitem").last()).toContainText(/Reject save A.*Shipped/);
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+  await expect(timeline.getByRole("listitem").first()).toContainText(/Initial title.*Draft/);
   await page.getByRole("link", { name: "Read the optimistic updates guide" }).click();
   await expect(page.getByRole("heading", { name: "Read the result after settlement" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "How it works" })).toBeVisible();
+});
+
+test("the wordmarks open home and scroll to the top of the current homepage", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/docs/react/");
+  const headerHome = page.getByRole("banner").getByRole("link", { name: "React Statelane home" });
+  const footerHome = page.getByRole("contentinfo").getByRole("link", { name: "React Statelane home" });
+  const top = () => page.evaluate(() => window.scrollY);
+  await footerHome.click();
+  await expect(page).toHaveURL("/");
+  await expect.poll(top).toBe(0);
+
+  await page.getByRole("link", { name: "Follow the two saves" }).click();
+  await expect(page).toHaveURL(/#design$/);
+  const scrolledSmoothly = await headerHome.evaluate(async (link) => {
+    window.scrollTo({ top: 600, behavior: "instant" });
+    const start = window.scrollY;
+    link.click();
+    const deadline = performance.now() + 650;
+    while (performance.now() < deadline) {
+      await new Promise(requestAnimationFrame);
+      if (window.scrollY > 0 && window.scrollY < start) return true;
+      if (window.scrollY === 0) return false;
+    }
+    return false;
+  });
+  expect(scrolledSmoothly).toBe(true);
+  await expect(page).toHaveURL("/");
+  await expect.poll(top).toBe(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await footerHome.click();
+  await expect.poll(top).toBe(0);
+});
+
+test("the interactive example shows what survives and resets pending saves", async ({ page }) => {
+  await page.goto("/");
+  const demo = page.getByRole("region", { name: "Try two overlapping saves" });
+  const saveA = demo.getByRole("group", { name: "Save A" });
+  const saveB = demo.getByRole("group", { name: "Save B" });
+  const visible = demo.getByTestId("demo-visible-title");
+  const confirmed = demo.getByTestId("demo-confirmed-title");
+  const timeline = demo.getByRole("list", { name: "Overlapping saves timeline" });
+  const reset = demo.getByRole("button", { name: "Reset" });
+
+  await expect(saveB.getByRole("button", { name: "Start" })).toBeDisabled();
+  await saveA.getByRole("button", { name: "Start" }).press("Enter");
+  await expect(visible).toHaveText("Ready");
+  await expect(confirmed).toHaveText("Draft");
+  await saveB.getByRole("button", { name: "Start" }).click();
+  await expect(visible).toHaveText("Shipped");
+  await expect(confirmed).toHaveText("Draft");
+
+  await saveB.getByRole("button", { name: "Confirm" }).click();
+  await saveA.getByRole("button", { name: "Reject" }).click();
+  await expect(visible).toHaveText("Shipped");
+  await expect(confirmed).toHaveText("Shipped");
+  await expect(timeline.getByRole("listitem")).toHaveCount(5);
+  await expect(timeline.getByRole("listitem").last()).toHaveText(/Save A rejected.*Visible Shipped.*Confirmed Shipped/);
+  await expect(demo.getByRole("status")).toContainText("Save A rejected");
+
+  await reset.click();
+  await saveA.getByRole("button", { name: "Start" }).click();
+  await saveB.getByRole("button", { name: "Start" }).click();
+  await saveB.getByRole("button", { name: "Reject" }).click();
+  await expect(visible).toHaveText("Ready");
+  await expect(confirmed).toHaveText("Draft");
+  await reset.click();
+  await expect(visible).toHaveText("Draft");
+  await expect(confirmed).toHaveText("Draft");
+  await expect(timeline.getByRole("listitem")).toHaveCount(1);
+  await expect(saveA.getByRole("button", { name: "Confirm" })).toBeDisabled();
+  await saveA.getByRole("button", { name: "Start" }).click();
+  await saveA.getByRole("button", { name: "Reject" }).click();
+  await expect(visible).toHaveText("Draft");
 });
 
 test("docs installation tabs work with a keyboard and copy commands", async ({ page, context }) => {
@@ -87,6 +163,53 @@ test("all guides load directly and desktop docs link to page sections", async ({
   await expect(page.getByRole("heading", { name: "Persistence options" })).toBeInViewport();
 });
 
+for (const viewport of [{ width: 1440, height: 760 }, { width: 375, height: 812 }]) {
+  test(`each docs guide opens at the top at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/docs/");
+    const menu = page.getByRole("button", { name: "Browse docs" });
+    const navigation = page.getByRole("navigation", { name: "Documentation navigation" });
+    const guides = await page.locator(".docs-sidebar a").allTextContents();
+    for (const guide of [...guides.slice(1), guides[0]]) {
+      await page.evaluate(() => window.scrollTo({ top: 420, behavior: "instant" }));
+      if (viewport.width < 880) {
+        await menu.evaluate((button) => button.click());
+      }
+      await navigation.getByRole("link", { name: guide, exact: true }).click();
+      const title = page.getByRole("heading", { level: 1, name: guide, exact: true });
+      await expect(title).toBeInViewport();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    }
+
+    const next = page.getByRole("navigation", { name: "Previous and next guides" }).getByRole("link");
+    await next.click();
+    await expect(page.getByRole("heading", { level: 1, name: guides[1], exact: true })).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: guides[0], exact: true })).toBeVisible();
+    await expect(next).toBeInViewport();
+  });
+
+  test(`links to docs headings clear the sticky header at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/docs/api/");
+    await page.getByRole("link", { name: "all three subscriptions" }).click();
+    await expect(page).toHaveURL(/\/docs\/store\/#subscriptions$/);
+    const heading = page.getByRole("heading", { name: "Subscribe to what you need" });
+    await expect(heading).toBeInViewport();
+    const gapFromHeader = () => heading.evaluate((element) => (
+      element.getBoundingClientRect().top - document.querySelector(".site-header").getBoundingClientRect().bottom
+    ));
+    await expect.poll(gapFromHeader).toBeGreaterThanOrEqual(12);
+    await expect.poll(gapFromHeader).toBeLessThanOrEqual(24);
+    await page.goto("about:blank");
+    await page.goto("/docs/store/#subscriptions");
+    await expect(heading).toBeInViewport();
+    await expect.poll(gapFromHeader).toBeGreaterThanOrEqual(12);
+    await expect.poll(gapFromHeader).toBeLessThanOrEqual(24);
+  });
+}
+
 test("the desktop contents highlight follows scroll position in both directions", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 760 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -137,9 +260,10 @@ test("a long contents jump moves smoothly and reduced motion jumps immediately",
     const heading = document.getElementById(link.hash.slice(1));
     const from = window.scrollY;
     const margin = Number.parseFloat(getComputedStyle(heading).scrollMarginBlockStart);
+    const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart);
     const destination = Math.min(
       document.scrollingElement.scrollHeight - window.innerHeight,
-      heading.getBoundingClientRect().top + from - margin,
+      heading.getBoundingClientRect().top + from - margin - padding,
     );
     const started = performance.now();
     let passedBetween = false;
@@ -214,6 +338,47 @@ test("motion follows page content, docs tabs, and drawer interactions", async ({
   await expect(trigger).toBeFocused();
 });
 
+test("the site opens in dark mode and remembers a visitor's explicitly chosen theme", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const html = page.locator("html");
+  const body = page.locator("body");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(body).toHaveCSS("background-color", "rgb(17, 20, 35)");
+  await expect(page.getByRole("region", { name: "Try two overlapping saves" }))
+    .toHaveCSS("background-color", "rgb(27, 34, 58)");
+  await page.getByRole("button", { name: "Switch to light mode" }).press("Enter");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("link", { name: "Read the docs" }).click();
+  await expect(page.getByRole("heading", { name: "Quickstart" })).toBeVisible();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(body).toHaveCSS("background-color", "rgb(248, 248, 241)");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(body).toHaveCSS("background-color", "rgb(17, 20, 35)");
+  await expect(page.getByRole("tab", { name: "npm", exact: true })).toHaveCSS("color", "rgb(22, 29, 61)");
+});
+
+test("the cursor trail follows movement, fades at rest, and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const trail = page.locator(".cursor-trail");
+  const ring = trail.locator("span");
+  await expect(trail).toHaveCSS("pointer-events", "none");
+  await expect(ring).toHaveCSS("opacity", "0");
+  await expect.poll(async () => {
+    await page.mouse.move(120, 150);
+    await page.mouse.move(300, 220, { steps: 8 });
+    return ring.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return Number(style.opacity) > 0.3 && new DOMMatrix(style.transform).m41 > 125;
+    });
+  }).toBe(true);
+  await expect(ring).toHaveCSS("opacity", "0");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(trail).toBeHidden();
+});
+
 test("reduced motion keeps navigation and the docs drawer immediate", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -240,7 +405,24 @@ for (const viewport of [
       await expect(quickstart).toBeVisible();
       expect(await quickstart.evaluate((element) => Number.parseFloat(getComputedStyle(element).height)))
         .toBeGreaterThanOrEqual(44);
-      await expect(page.getByRole("list", { name: "Overlapping saves timeline" }).getByRole("listitem")).toHaveCount(4);
+      const github = page.getByRole("link", { name: "GitHub", exact: true });
+      await expect(github.getByText("GitHub", { exact: true })).toBeVisible();
+      const githubBounds = await github.boundingBox();
+      expect(githubBounds.y).toBeGreaterThanOrEqual(8);
+      expect(githubBounds.height).toBeGreaterThanOrEqual(44);
+      await expect(page.locator(".cursor-trail")).toBeHidden();
+      const theme = page.getByRole("button", { name: "Switch to light mode" });
+      expect((await theme.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      await theme.tap();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+      const demo = page.getByRole("region", { name: "Try two overlapping saves" });
+      const saveA = demo.getByRole("group", { name: "Save A" });
+      const saveB = demo.getByRole("group", { name: "Save B" });
+      await saveA.getByRole("button", { name: "Start" }).tap();
+      await saveB.getByRole("button", { name: "Start" }).tap();
+      await saveB.getByRole("button", { name: "Confirm" }).tap();
+      await saveA.getByRole("button", { name: "Reject" }).tap();
+      await expect(demo.getByTestId("demo-visible-title")).toHaveText("Shipped");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
 
       await page.goto("/docs/");

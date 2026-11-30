@@ -2,6 +2,7 @@ import { BookOpen, Boxes, Code2, Database, GitMerge, Layers3, Workflow, Zap } fr
 import Link from "next/link";
 import { CodeBlock } from "./docs/code-block.jsx";
 import { overlappingSaves } from "./examples.js";
+import { OverlappingSaves } from "./overlapping-saves.jsx";
 import { SiteFooter, SiteHeader } from "./site-chrome.jsx";
 
 const features = [
@@ -41,13 +42,6 @@ const features = [
     icon: Database,
     description: "Save selected fields after confirmation. Validate and migrate saved preferences before restoring them after hydration.",
   },
-];
-
-const saveTimeline = [
-  ["Start save A", 'Set the title to "Ready" while the first request is pending.', "Ready"],
-  ["Start save B", 'Set the title to "Shipped" before the first request finishes.', "Shipped"],
-  ["Confirm save B", 'The newer write becomes the confirmed title.', "Shipped"],
-  ["Reject save A", 'The older failure removes its own write. The confirmed title stays visible.', "Shipped"],
 ];
 
 const gettingStarted = [
@@ -102,18 +96,7 @@ export default function Home() {
               <p>Put independently edited values in separate fields. Your app still controls network requests, retries, and how to handle conflicts reported by the server.</p>
               <Link className="button button-outline" href="/docs/optimistic-updates/">Read the optimistic updates guide</Link>
             </div>
-            <div className="save-walkthrough">
-              <h3>What the user sees after each save</h3>
-              <p>The title starts as <code>Draft</code>.</p>
-              <ol aria-label="Overlapping saves timeline">
-                {saveTimeline.map(([title, description, visible]) => (
-                  <li key={title}>
-                    <div><strong>{title}</strong><p>{description}</p></div>
-                    <div className="timeline-title"><span>Visible title</span><code>{visible}</code></div>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <OverlappingSaves />
           </div>
           <p className="verification-note"><strong>48 tested response scenarios.</strong> The core suite checks every response order and success or failure combination for three overlapping edits.</p>
         </section>

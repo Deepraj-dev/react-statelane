@@ -1,0 +1,81 @@
+:root {
+  color-scheme: light;
+  --paper: #f8f8f1;
+  --card: #fdfdf8;
+  --ink: #161930;
+  --muted: #51566b;
+  --copy: #424960;
+  --line: #d9dcd3;
+  --blue: #3248df;
+  --blue-dark: #2337bb;
+  --lavender: #eceeff;
+  --accent-line: #cfd7ff;
+  --accent-line-hover: #8c9dec;
+  --accent-surface: #fbfbff;
+  --inset-surface: #f4f5fe;
+  --button-line: #b8bfd4;
+  --action-bg: #3248df;
+  --action-hover: #2337bb;
+  --action-ink: #fff;
+  --focus-ring: #5169ef;
+  --hero-glow: #e3e7ff;
+  --hero-dot: #c9d0eb80;
+  --shadow: #252d6830;
+  --pending-bg: #fff1d9;
+  --pending-ink: #73440c;
+  --confirmed-bg: #e5f3eb;
+  --confirmed-ink: #1c5838;
+  --rejected-bg: #fae9ed;
+  --rejected-ink: #8c2c41;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111423;
+  --card: #191e32;
+  --ink: #f0f2ff;
+  --muted: #b1bbd6;
+  --copy: #ccd4ea;
+  --line: #343e5c;
+  --blue: #a2b2ff;
+  --blue-dark: #bdc9ff;
+  --lavender: #252d53;
+  --accent-line: #414e7f;
+  --accent-line-hover: #8397f8;
+  --accent-surface: #1b223a;
+  --inset-surface: #232b46;
+  --button-line: #52618a;
+  --action-bg: #a7b6ff;
+  --action-hover: #c2cdff;
+  --action-ink: #161d3d;
+  --focus-ring: #aab9ff;
+  --hero-glow: #25315b;
+  --hero-dot: #778be548;
+  --shadow: #03051170;
+  --pending-bg: #3b2c1d;
+  --pending-ink: #ffd78e;
+  --confirmed-bg: #1c382e;
+  --confirmed-ink: #a4e6bd;
+  --rejected-bg: #3f2738;
+  --rejected-ink: #ffb8c4;
+}
+
+.theme-toggle-light,
+[data-theme="dark"] .theme-toggle-dark { display: none; }
+[data-theme="dark"] .theme-toggle-light,
+.theme-toggle-dark { display: grid; place-items: center; }
+
+.cursor-trail { display: none; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cursor-trail { display: block; position: fixed; inset: 0; z-index: 21; pointer-events: none; overflow: clip; }
+  .cursor-trail span {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 1.45rem;
+    height: 1.45rem;
+    translate: -50% -50%;
+    border: 1px solid color-mix(in srgb, var(--blue) 55%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--blue) 9%, transparent);
+  }
+}
