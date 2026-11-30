@@ -1,10 +1,20 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector.js";
 import { createStore } from "./index.js";
 import type { Equality, Selector, Store } from "./index.js";
+import { persistStore } from "./persistence.js";
+import type { PersistOptions } from "./persistence.js";
+
+/** Attach browser persistence after hydration. Keep options stable between renders. */
+export function useStorePersistence<State extends object, Key extends Extract<keyof State, string>>(
+  store: Store<State>,
+  options: PersistOptions<State, Key>,
+): void {
+  useEffect(() => persistStore(store, options), [store, options]);
+}
 
 export function useStoreSelector<State extends object, Selection>(
   store: Store<State>,

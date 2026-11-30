@@ -1,12 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createStoreContext } from "statelane/react";
+import { createStoreContext, useStorePersistence } from "statelane/react";
 
 const issue = createStoreContext();
 const selectTitle = (state) => state.title;
 const selectStatus = (state) => ({ status: state.status });
 const equalStatus = (previous, current) => previous.status === current.status;
+const preferenceStorage = {
+  key: "statelane:issue-editor-preferences",
+  keys: ["showSaveHelp"],
+  version: 2,
+  storage: () => window.localStorage,
+  parse(data) {
+    if (typeof data?.showSaveHelp !== "boolean") throw new Error("Invalid save help preference");
+    return { showSaveHelp: data.showSaveHelp };
+  },
+  migrate(data, fromVersion) {
+    if (fromVersion !== 1) throw new Error("Unsupported preference version");
+    return { showSaveHelp: data?.showHelp };
+  },
+};
 
 // Count committed renders in the example without changing the store or triggering another render.
 function useCommitProbe() {
@@ -47,6 +61,25 @@ function IssueActions() {
   );
 }
 
+function SaveHelpPreference() {
+  const store = issue.useStore();
+  const showSaveHelp = issue.useSelector((state) => state.showSaveHelp);
+  useStorePersistence(store, preferenceStorage);
+  return (
+    <>
+      <label>
+        <input
+          type="checkbox"
+          checked={showSaveHelp}
+          onChange={(event) => store.commit({ showSaveHelp: event.target.checked })}
+        />
+        Show save instructions
+      </label>
+      {showSaveHelp && <p>Start both saves, then choose which one succeeds or fails first.</p>}
+    </>
+  );
+}
+
 function OptimisticTitleActions() {
   const store = issue.useStore();
   const [saves, setSaves] = useState({});
@@ -70,6 +103,7 @@ function OptimisticTitleActions() {
   return (
     <fieldset>
       <legend>Simulate overlapping title saves</legend>
+      <SaveHelpPreference />
       {["Ready", "Shipped"].map((title) => (
         <div key={title}>
           <button disabled={Boolean(saves[title])} onClick={() => start(title)}>
@@ -87,7 +121,7 @@ function OptimisticTitleActions() {
   );
 }
 
-export function IssueEditor({ name, initialState, simulateSaves = false }) {
+export function IssueEditor({ name, initialState, showDemoControls = false }) {
   return (
     <issue.Provider initialState={initialState}>
       <section aria-label={name}>
@@ -95,7 +129,7 @@ export function IssueEditor({ name, initialState, simulateSaves = false }) {
         <IssueTitle />
         <IssueStatus />
         <IssueActions />
-        {simulateSaves && <OptimisticTitleActions />}
+        {showDemoControls && <OptimisticTitleActions />}
       </section>
     </issue.Provider>
   );

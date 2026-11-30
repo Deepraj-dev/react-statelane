@@ -19,17 +19,22 @@ test("overlapping edits match client write order across 48 response scenarios", 
       const store = createStore(initial);
       const edits = patches.map((patch) => store.beginOptimistic(patch));
       const rejected = new Set();
+      const confirmed = new Set();
       deepStrictEqual(store.getSnapshot(), Object.assign({}, initial, ...patches));
+      deepStrictEqual(store.getConfirmedSnapshot(), initial);
 
       for (const index of order) {
         if (outcome & (1 << index)) {
           edits[index].confirm();
+          confirmed.add(index);
         } else {
           edits[index].rollback();
           rejected.add(index);
         }
         const visible = Object.assign({}, initial, ...patches.filter((_, i) => !rejected.has(i)));
         deepStrictEqual(store.getSnapshot(), visible, `order=${order}, outcome=${outcome}, edit=${index}`);
+        const saved = Object.assign({}, initial, ...patches.filter((_, i) => confirmed.has(i)));
+        deepStrictEqual(store.getConfirmedSnapshot(), saved, `confirmed order=${order}, outcome=${outcome}, edit=${index}`);
       }
     }
   }

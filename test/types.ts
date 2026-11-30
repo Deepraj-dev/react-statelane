@@ -1,5 +1,5 @@
-import { createStore } from "statelane";
-import { createStoreContext, useStoreSelector } from "statelane/react";
+import { createStore, persistStore } from "statelane";
+import { createStoreContext, useStorePersistence, useStoreSelector } from "statelane/react";
 
 const store = createStore<{ count: number; tags: string[]; title?: string }>({
   count: 0,
@@ -29,3 +29,17 @@ const fromStore: string | undefined = useStoreSelector(store, (state) => state.t
 scope.useStore().commit({ count: selected });
 // @ts-expect-error A scoped selector can only read fields belonging to that store type.
 scope.useSelector((state) => state.title);
+
+const persistence = {
+  key: "preferences",
+  keys: ["count"] as const,
+  version: 1,
+  storage: () => localStorage,
+  parse: (data: unknown) => typeof data === "number" ? { count: data } : {},
+};
+persistStore(store, persistence)();
+useStorePersistence(store, persistence);
+// @ts-expect-error Persistence keys must belong to the store type.
+persistStore(store, { ...persistence, keys: ["missing"] });
+// @ts-expect-error A parsed selected value must match the field's type.
+persistStore(store, { ...persistence, parse: () => ({ count: "1" }) });

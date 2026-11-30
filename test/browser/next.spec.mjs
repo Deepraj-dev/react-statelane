@@ -74,3 +74,39 @@ test("a late failed title save preserves a newer confirmed title", async ({ page
   await expect(title).toHaveAttribute("data-commits", "3");
   await expect(status).toHaveAttribute("data-commits", "1");
 });
+
+test("the saved preference survives reload while issue fields use the server seed", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await page.goto("/?issue=Server+draft");
+  const primary = page.getByRole("region", { name: "Primary issue" });
+  const preference = primary.getByRole("checkbox", { name: "Show save instructions" });
+  const title = primary.getByTestId("title");
+  await expect(title).toHaveAttribute("data-commits", "1");
+  await expect(preference).toBeChecked();
+  await preference.uncheck();
+  await primary.getByRole("button", { name: "Update title" }).click();
+  await expect(title).toHaveText("Server draft updated");
+
+  await page.reload();
+  await expect(preference).not.toBeChecked();
+  await expect(title).toHaveText("Server draft");
+  expect(errors).toEqual([]);
+});
+
+test("the browser restores and rewrites an older preference after hydration", async ({ page }) => {
+  const key = "statelane:issue-editor-preferences";
+  await page.goto("/");
+  await page.evaluate((storageKey) => {
+    localStorage.setItem(storageKey, JSON.stringify({ version: 1, state: { showHelp: false } }));
+  }, key);
+
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Show save instructions" })).not.toBeChecked();
+  const saved = await page.evaluate((storageKey) => JSON.parse(localStorage.getItem(storageKey)), key);
+  expect(saved).toEqual({ version: 2, state: { showSaveHelp: false } });
+});

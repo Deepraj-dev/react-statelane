@@ -1,6 +1,6 @@
 # Statelane
 
-Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. Stage 4 adds order-safe optimistic updates to the core, the React bindings, and the Next.js App Router example.
+Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. Stage 5 adds selective, versioned persistence. The showcase website is the final stage.
 
 ## The problem
 
@@ -18,7 +18,7 @@ An issue starts with the title “Draft.” A user renames it to “Ready,” th
 | Order-safe optimistic updates | Implemented | A late failure can roll back its own fields while preserving newer edits. |
 | React hooks and scoped providers | Implemented | Components can share state within a subtree and subscribe only to the values they render. |
 | Next.js App Router integration | Implemented | A client provider can initialize from server data and hydrate with a matching snapshot, with independent stores across requests. |
-| Selective, versioned persistence | Planned | Chosen preferences and drafts can survive reloads and migrate when their saved format changes. In Next.js, browser storage will be read after hydration. |
+| Selective, versioned persistence | Implemented | Chosen fields survive reloads and migrate when their format changes. The React hook reads browser storage after hydration. |
 
 The store replaces top-level fields, and each field is one unit of conflict resolution. Put independently edited values in separate fields. Statelane owns client-side update ordering, and the application owns network requests and server-side conflict handling.
 
@@ -101,6 +101,44 @@ In the App Router, pass serializable initial data from a Server Component to the
 With Node.js 20.9 or later, run `npm run example:dev` and open the URL it prints with `/?issue=Server+draft` to see the server-seeded issue editor. To run the browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:next`. The checks cover separate server responses, matching hydration, isolation between two providers on the same page, and per-selector render counts.
 
 In the production example, updating the title added one title render and zero status renders. Toggling the status added one status render and zero title renders. Both actions left the independent provider's values and render counts unchanged.
+
+## Persist selected fields
+
+Pass a stable configuration to `useStorePersistence` from a client component. It attaches persistence in a React effect, after hydration, and cleans up the subscription when the component unmounts. In the example, only the help preference survives reload. The title and status come from the server seed.
+
+```ts
+import type { PersistOptions, Store } from "statelane";
+import { useStorePersistence } from "statelane/react";
+
+type Preferences = { theme: "light" | "dark"; activeIssue: string };
+
+const persistence: PersistOptions<Preferences, "theme"> = {
+  key: "issue-editor-preferences",
+  keys: ["theme"],
+  version: 2,
+  storage: () => window.localStorage,
+  migrate(data, fromVersion) {
+    if (fromVersion !== 1) throw new Error("Unsupported preferences version");
+    return { theme: data === "dark-mode" ? "dark" : data === "light-mode" ? "light" : data };
+  },
+  parse(data) {
+    if (typeof data !== "object" || data === null || !("theme" in data)) {
+      throw new Error("Invalid preferences");
+    }
+    const theme = data.theme;
+    if (theme !== "light" && theme !== "dark") throw new Error("Invalid theme");
+    return { theme };
+  },
+};
+
+export function useIssuePreferences(store: Store<Preferences>) {
+  useStorePersistence(store, persistence);
+}
+```
+
+Outside React, call `persistStore(store, options)` with a synchronous storage adapter. It restores immediately and returns an unsubscribe function. Saved data is validated before it reaches the store, and a successful migration updates the stored version. Invalid data leaves the seed state in place, and a newer stored version is preserved for the newer client. An optional `onError` callback receives failures during reading, restoring, or writing.
+
+Persistence tracks confirmed state. An optimistic value becomes eligible for storage when it is confirmed, even if a newer pending edit is already visible. This keeps a failed save from reappearing after reload.
 
 ## Delivery stages
 
