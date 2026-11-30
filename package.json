@@ -27,7 +27,11 @@
     "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
     "example:dev": "npm run build && next dev examples/next-app",
     "example:build": "npm run build && next build examples/next-app",
-    "test:next": "npm run example:build && playwright test"
+    "test:next": "npm run example:build && playwright test",
+    "showcase:dev": "npm run build && next dev showcase",
+    "showcase:build": "npm run build && next build showcase",
+    "showcase:preview": "node showcase/serve.mjs",
+    "test:showcase": "npm run showcase:build && playwright test --config showcase/playwright.config.mjs"
   },
   "dependencies": {
     "use-sync-external-store": "^1.6.0"
@@ -41,12 +45,18 @@
     }
   },
   "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource-variable/manrope": "5.3.0",
     "@playwright/test": "1.65.1",
+    "@radix-ui/react-dialog": "1.3.1",
+    "@radix-ui/react-tabs": "1.2.1",
     "@types/react": "19.3.3",
     "@types/use-sync-external-store": "0.0.6",
+    "lucide-react": "1.84.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "shiki": "4.6.0",
     "typescript": "6.0.3"
   }
 }

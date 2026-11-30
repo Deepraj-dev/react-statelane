@@ -1,6 +1,6 @@
 # Statelane
 
-Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. Stage 5 adds selective, versioned persistence. The showcase website is the final stage.
+Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. The showcase explains the design choices behind each feature and walks through an overlapping-save scenario.
 
 ## The problem
 
@@ -140,6 +140,12 @@ Outside React, call `persistStore(store, options)` with a synchronous storage ad
 
 Persistence tracks confirmed state. An optimistic value becomes eligible for storage when it is confirmed, even if a newer pending edit is already visible. This keeps a failed save from reappearing after reload.
 
+## Run the portfolio showcase
+
+Use `npm run showcase:dev` to open the showcase in development, or run `npm run showcase:build` and `npm run showcase:preview` to serve the static export. The homepage walks through the response order and explains the design tradeoffs. Open `/docs/` for installation instructions, guides, and the API reference.
+
+Run `npm run test:showcase` after installing the Playwright browser to verify the homepage walkthrough, direct documentation routes, navigation, and code copying.
+
 ## Delivery stages
 
 1. **Define the project.** Choose the failure case, scope, and behaviors to verify.
@@ -147,6 +153,6 @@ Persistence tracks confirmed state. An optimistic value becomes eligible for sto
 3. **Add React and Next.js support.** Use React’s external-store API in a client entry point. Verify selector render counts and hydration with a small App Router fixture seeded by a Server Component.
 4. **Add optimistic updates.** Verify both response orders, rejection of the newest edit, and writes that touch different fields.
 5. **Add selective persistence.** Verify reloads, schema migration, invalid storage data, and precedence between server data and saved client preferences.
-6. **Build the showcase website.** Let visitors control response order, watch the state change, and inspect the relevant API calls.
+6. **Build the showcase website.** Explain the design and show how state changes through an overlapping-save scenario.
 
 The portfolio case study will lead with the race condition, explain the tradeoff of field-level conflict resolution, and show the results of reproducible tests and a render-count demo.

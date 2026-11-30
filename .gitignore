@@ -4,3 +4,4 @@ dist/
 .next/
 test-results/
 playwright-report/
+showcase/out/
