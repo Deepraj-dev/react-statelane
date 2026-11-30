@@ -1,0 +1,31 @@
+name: Publish to GitHub Packages
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Deepraj-dev/react-statelane' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@deepraj-dev'
+      - name: Publish stable npm versions
+        run: python3 .github/scripts/publish-github-packages.py
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
