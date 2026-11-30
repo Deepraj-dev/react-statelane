@@ -1,10 +1,10 @@
 # Statelane
 
-Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. Stage 3 adds React bindings and a Next.js App Router example. Order-safe optimistic updates are the next stage.
+Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. Stage 4 adds order-safe optimistic updates to the core, the React bindings, and the Next.js App Router example.
 
 ## The problem
 
-An issue starts with the title “Draft.” A user renames it to “Ready,” then to “Shipped” before the first save responds. The second save succeeds and the first fails late. Restoring the snapshot taken before the first save would put “Draft” back on screen. The planned optimistic update API will keep “Shipped” by tracking each edit separately and resolving it in the context of newer writes.
+An issue starts with the title “Draft.” A user renames it to “Ready,” then to “Shipped” before the first save responds. The second save succeeds and the first fails late. Restoring the snapshot taken before the first save would put “Draft” back on screen. Statelane keeps “Shipped” by resolving each edit in the context of newer writes.
 
 ## Features and the problems they address
 
@@ -15,12 +15,12 @@ An issue starts with the title “Draft.” A user renames it to “Ready,” th
 | Selector subscriptions | Implemented in the core | Consumers can subscribe to a field or a derived value and skip callbacks when that selection is unchanged. |
 | Immutable, stable snapshots | Implemented | External mutation cannot bypass notifications. Reads return the same reference until a commit changes the state. |
 | Per-instance stores and a stable initial snapshot | Implemented in the core | Provides the primitives for isolated Next.js store instances and matching initial server and client renders. |
-| Order-safe optimistic updates | Planned | A late failure can roll back its own fields while preserving newer edits. |
+| Order-safe optimistic updates | Implemented | A late failure can roll back its own fields while preserving newer edits. |
 | React hooks and scoped providers | Implemented | Components can share state within a subtree and subscribe only to the values they render. |
 | Next.js App Router integration | Implemented | A client provider can initialize from server data and hydrate with a matching snapshot, with independent stores across requests. |
 | Selective, versioned persistence | Planned | Chosen preferences and drafts can survive reloads and migrate when their saved format changes. In Next.js, browser storage will be read after hydration. |
 
-The first version replaces top-level fields. For the planned optimistic API, each field will be one unit of conflict resolution. Applications can put independently edited values in separate fields. Statelane will own client-side update ordering, and the application will own network requests and server-side conflict handling.
+The store replaces top-level fields, and each field is one unit of conflict resolution. Put independently edited values in separate fields. Statelane owns client-side update ordering, and the application owns network requests and server-side conflict handling.
 
 ## Try the core
 
@@ -43,6 +43,27 @@ unsubscribe();
 ```
 
 The example logs `done` once. Selector subscriptions use `Object.is` by default and accept an equality function for selected objects. A commit is synchronous and accepts a top-level patch or a pure function that returns one. State uses JSON data in plain objects and dense arrays. Statelane copies and freezes input values, preserves unchanged branches, and keeps the initial snapshot stable across commits.
+
+## Optimistic saves
+
+```ts
+import { createStore } from "statelane";
+
+const issue = createStore({ title: "Draft" });
+const firstSave = issue.beginOptimistic({ title: "Ready" });
+const secondSave = issue.beginOptimistic({ title: "Shipped" });
+
+secondSave.confirm();
+firstSave.rollback();
+
+console.log(issue.getSnapshot().title); // Shipped
+```
+
+Call `beginOptimistic` before the request, then call `confirm()` on success or `rollback()` on failure. Either method returns `true` the first time the edit settles and `false` on later calls. A functional patch is evaluated once against the currently visible state.
+
+The newest surviving write to each field is visible regardless of response order. If the newest edit fails, the previous pending or confirmed value becomes visible. A regular `commit` supersedes older pending writes to the fields it touches. Each edit publishes at most one snapshot when it starts and one when it settles. Settlements that leave the visible values unchanged preserve snapshot identity and skip notifications.
+
+Try **Start Ready save**, **Start Shipped save**, **Confirm Shipped**, then **Reject Ready** in the Next.js example. The title stays **Shipped** through both settlements. The core tests cover all 48 combinations of response order and success or failure for three overlapping edits.
 
 ## React and Next.js
 

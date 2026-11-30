@@ -7,7 +7,7 @@ export default async function Page({ searchParams }) {
   return (
     <main>
       <h1>Statelane issue editor</h1>
-      <IssueEditor key={title} name="Primary issue" initialState={{ title, status: "open" }} />
+      <IssueEditor key={title} name="Primary issue" initialState={{ title, status: "open" }} simulateSaves />
       <IssueEditor name="Independent issue" initialState={{ title: "Backlog", status: "open" }} />
     </main>
   );

@@ -1,4 +1,4 @@
-type Data = null | boolean | number | string | readonly Data[] | { readonly [key: string]: Data };
+export type Data = null | boolean | number | string | readonly Data[] | { readonly [key: string]: Data };
 
 function readProperty(descriptor: PropertyDescriptor | undefined): unknown {
   if (!descriptor?.enumerable || !("value" in descriptor)) {

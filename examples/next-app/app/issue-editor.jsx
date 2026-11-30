@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createStoreContext } from "statelane/react";
 
 const issue = createStoreContext();
@@ -47,7 +47,47 @@ function IssueActions() {
   );
 }
 
-export function IssueEditor({ name, initialState }) {
+function OptimisticTitleActions() {
+  const store = issue.useStore();
+  const [saves, setSaves] = useState({});
+
+  function start(title) {
+    const edit = store.beginOptimistic({ title });
+    setSaves((current) => ({ ...current, [title]: edit }));
+  }
+
+  function finish(title, confirmed) {
+    const edit = saves[title];
+    if (confirmed) edit.confirm();
+    else edit.rollback();
+    setSaves((current) => {
+      const next = { ...current };
+      delete next[title];
+      return next;
+    });
+  }
+
+  return (
+    <fieldset>
+      <legend>Simulate overlapping title saves</legend>
+      {["Ready", "Shipped"].map((title) => (
+        <div key={title}>
+          <button disabled={Boolean(saves[title])} onClick={() => start(title)}>
+            Start {title} save
+          </button>
+          {saves[title] && (
+            <>
+              <button onClick={() => finish(title, true)}>Confirm {title}</button>
+              <button onClick={() => finish(title, false)}>Reject {title}</button>
+            </>
+          )}
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+export function IssueEditor({ name, initialState, simulateSaves = false }) {
   return (
     <issue.Provider initialState={initialState}>
       <section aria-label={name}>
@@ -55,6 +95,7 @@ export function IssueEditor({ name, initialState }) {
         <IssueTitle />
         <IssueStatus />
         <IssueActions />
+        {simulateSaves && <OptimisticTitleActions />}
       </section>
     </issue.Provider>
   );

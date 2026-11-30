@@ -52,3 +52,25 @@ test("hydration preserves the server seed and each edit renders only its selecto
   await expect(otherStatus).toHaveAttribute("data-commits", "1");
   expect(errors).toEqual([]);
 });
+
+test("a late failed title save preserves a newer confirmed title", async ({ page }) => {
+  await page.goto("/");
+  const primary = page.getByRole("region", { name: "Primary issue" });
+  const title = primary.getByTestId("title");
+  const status = primary.getByTestId("status");
+  await expect(title).toHaveText("Draft");
+  await expect(title).toHaveAttribute("data-commits", "1");
+
+  await primary.getByRole("button", { name: "Start Ready save" }).click();
+  await expect(title).toHaveText("Ready");
+  await primary.getByRole("button", { name: "Start Shipped save" }).click();
+  await expect(title).toHaveText("Shipped");
+  await expect(title).toHaveAttribute("data-commits", "3");
+
+  await primary.getByRole("button", { name: "Confirm Shipped" }).click();
+  await primary.getByRole("button", { name: "Reject Ready" }).click();
+  await expect(primary.getByRole("button", { name: "Start Ready save" })).toBeEnabled();
+  await expect(title).toHaveText("Shipped");
+  await expect(title).toHaveAttribute("data-commits", "3");
+  await expect(status).toHaveAttribute("data-commits", "1");
+});
