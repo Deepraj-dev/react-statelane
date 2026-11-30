@@ -1,6 +1,6 @@
 {
   "name": "react-statelane",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript state management for React and Next.js with order-safe optimistic updates and versioned persistence",
   "license": "MIT",
   "repository": {
@@ -11,7 +11,13 @@
   "bugs": {
     "url": "https://github.com/Deepraj-dev/react-statelane/issues"
   },
-  "keywords": ["react", "nextjs", "state-management", "optimistic-updates", "typescript"],
+  "keywords": [
+    "react",
+    "nextjs",
+    "state-management",
+    "optimistic-updates",
+    "typescript"
+  ],
   "type": "module",
   "sideEffects": false,
   "types": "./dist/index.d.ts",

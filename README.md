@@ -1,26 +1,12 @@
 # React Statelane
 
-React Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. The showcase explains the design choices behind each feature and walks through an overlapping-save scenario.
+React Statelane is a typed state store for React and Next.js. Use it to share state between components, show edits before a server responds, and preserve newer edits when an older save fails.
 
-## The problem
-
-An issue starts with the title “Draft.” A user renames it to “Ready,” then to “Shipped” before the first save responds. The second save succeeds and the first fails late. Restoring the snapshot taken before the first save would put “Draft” back on screen. React Statelane keeps “Shipped” by resolving each edit in the context of newer writes.
-
-## Features and the problems they address
-
-| Feature | Status | Problem it solves |
-| --- | --- | --- |
-| Atomic multi-field commits | Implemented | An action that changes status and assignee publishes one consistent snapshot. |
-| Functional updates | Implemented | Each update can calculate its patch from the latest state, avoiding stale-value bugs in counters and toggles. |
-| Selector subscriptions | Implemented in the core | Consumers can subscribe to a field or a derived value and skip callbacks when that selection is unchanged. |
-| Immutable, stable snapshots | Implemented | External mutation cannot bypass notifications. Reads return the same reference until a commit changes the state. |
-| Per-instance stores and a stable initial snapshot | Implemented in the core | Provides the primitives for isolated Next.js store instances and matching initial server and client renders. |
-| Order-safe optimistic updates | Implemented | A late failure can roll back its own fields while preserving newer edits. |
-| React hooks and scoped providers | Implemented | Components can share state within a subtree and subscribe only to the values they render. |
-| Next.js App Router integration | Implemented | A client provider can initialize from server data and hydrate with a matching snapshot, with independent stores across requests. |
-| Selective, versioned persistence | Implemented | Chosen fields survive reloads and migrate when their format changes. The React hook reads browser storage after hydration. |
-
-The store replaces top-level fields, and each field is one unit of conflict resolution. Put independently edited values in separate fields. React Statelane owns client-side update ordering, and the application owns network requests and server-side conflict handling.
+- **Targeted subscriptions** let components read just the state they render.
+- **Atomic commits** publish related changes together, such as an issue’s status and assignee.
+- **Scoped stores** keep independent editors and server requests isolated.
+- **Optimistic edits** can be confirmed or rolled back individually.
+- **Versioned persistence** saves selected, confirmed fields and migrates older data on reload.
 
 ## Install
 
@@ -28,31 +14,101 @@ The store replaces top-level fields, and each field is one unit of conflict reso
 npm install react-statelane
 ```
 
-React Statelane ships ES modules. Use Node.js 20 or later for the core, and React 18 or 19 for the React entry point.
+Use `react-statelane` for the core store and `react-statelane/react` for React hooks and providers. The package ships ES modules. The core supports Node.js 20+, the React bindings support React 18 and 19, and the examples use TypeScript 5.4 or later.
 
-## Try the core
+## Create your first store
 
-```ts
+Paste this into an ES module, such as `first-store.mjs`.
+
+```js
 import { createStore } from "react-statelane";
 
-type Issue = { title: string; status: "open" | "done"; revision: number };
-const issue = createStore<Issue>({ title: "Draft", status: "open", revision: 0 });
+const issue = createStore({ title: "Draft", status: "open", revision: 0 });
 
 const unsubscribe = issue.subscribeSelector(
   (state) => state.status,
-  (status) => console.log(status),
+  (next, previous) => console.log(previous, "→", next),
 );
 
-issue.commit(({ revision }) => ({ title: "Ready", revision: revision + 1 }));
+issue.commit({ title: "Ready" });
 issue.commit(({ revision }) => ({ status: "done", revision: revision + 1 }));
+
+console.log(issue.getSnapshot()); // { title: "Ready", status: "done", revision: 1 }
 unsubscribe();
 ```
 
-The example logs `done` once. Selector subscriptions use `Object.is` by default and accept an equality function for selected objects. A commit is synchronous and accepts a top-level patch or a pure function that returns one. State uses JSON data in plain objects and dense arrays. React Statelane copies and freezes input values, preserves unchanged branches, and keeps the initial snapshot stable across commits.
+The subscription logs `open → done` once because it reads only `status`. A patch replaces the top-level fields it names. Pass a function to `commit` when the next value depends on the current state.
 
-## Optimistic saves
+## React
 
-```ts
+Save this as `issue-editor.tsx`. The provider creates the store for this editor, and each mounted editor gets its own instance.
+
+```tsx
+"use client";
+
+import { createStoreContext } from "react-statelane/react";
+
+type Issue = { title: string; status: "open" | "done" };
+const issue = createStoreContext<Issue>();
+
+function IssueFields() {
+  const title = issue.useSelector((state) => state.title);
+  const status = issue.useSelector((state) => state.status);
+  const store = issue.useStore();
+
+  return (
+    <section>
+      <label>
+        Issue title
+        <input
+          value={title}
+          onChange={(event) => store.commit({ title: event.target.value })}
+        />
+      </label>
+      <button disabled={status === "done"} onClick={() => store.commit({ status: "done" })}>
+        Mark done
+      </button>
+    </section>
+  );
+}
+
+export function IssueEditor({ initialState }: { initialState: Issue }) {
+  return (
+    <issue.Provider initialState={initialState}>
+      <IssueFields />
+    </issue.Provider>
+  );
+}
+```
+
+In your React app, render `<IssueEditor initialState={{ title: "Draft", status: "open" }} />`. Type into the field and click **Mark done** to update the store. If you already have a store instance, call `useStoreSelector(store, selector, isEqual?)` directly.
+
+## Next.js App Router
+
+Place the editor above in `app/issue-editor.tsx`, then add `app/page.tsx`. The Server Component passes plain initial data to the client provider.
+
+```tsx
+import { IssueEditor } from "./issue-editor";
+
+export default function Page() {
+  const issue = { id: "issue-42", title: "Draft", status: "open" } as const;
+
+  return (
+    <IssueEditor
+      key={issue.id}
+      initialState={{ title: issue.title, status: issue.status }}
+    />
+  );
+}
+```
+
+The input starts with `Draft` during server rendering and hydration. The provider reads its seed on mount. The issue ID as the React key gives a different record a fresh store. [Runnable Next.js example](https://github.com/Deepraj-dev/react-statelane/tree/main/examples/next-app)
+
+## Optimistic updates
+
+Call `beginOptimistic` before starting a save. The change appears immediately. Confirm it on success or roll it back on failure.
+
+```js
 import { createStore } from "react-statelane";
 
 const issue = createStore({ title: "Draft" });
@@ -65,104 +121,79 @@ firstSave.rollback();
 console.log(issue.getSnapshot().title); // Shipped
 ```
 
-Call `beginOptimistic` before the request, then call `confirm()` on success or `rollback()` on failure. Either method returns `true` the first time the edit settles and `false` on later calls. A functional patch is evaluated once against the currently visible state.
+Writes are ordered per top-level field. If the newest pending write fails, the store reveals the previous pending or confirmed value. Put independently edited values in separate fields. Your application handles requests, retries, and server-side conflicts.
 
-The newest surviving write to each field is visible regardless of response order. If the newest edit fails, the previous pending or confirmed value becomes visible. A regular `commit` supersedes older pending writes to the fields it touches. Each edit publishes at most one snapshot when it starts and one when it settles. Settlements that leave the visible values unchanged preserve snapshot identity and skip notifications.
+## Persistence
 
-Try **Start Ready save**, **Start Shipped save**, **Confirm Shipped**, then **Reject Ready** in the Next.js example. The title stays **Shipped** through both settlements. The core tests cover all 48 combinations of response order and success or failure for three overlapping edits.
-
-## React and Next.js
-
-Create a typed scope in a client module, then mount its provider with the initial state. Read a selection with `useSelector` and get the store for event handlers with `useStore`. For a store you already own, call `useStoreSelector(store, selector, isEqual?)` directly.
+Use `useStorePersistence` in a client component to restore browser preferences after hydration. Define the configuration outside the component so it stays stable.
 
 ```tsx
 "use client";
 
-import { createStoreContext } from "react-statelane/react";
-
-type Issue = { title: string; status: "open" | "done" };
-const issue = createStoreContext<Issue>();
-
-function DoneButton() {
-  const done = issue.useSelector((state) => state.status === "done");
-  const store = issue.useStore();
-  return (
-    <button disabled={done} onClick={() => store.commit({ status: "done" })}>
-      Mark done
-    </button>
-  );
-}
-
-export function IssueEditor({ initialState }: { initialState: Issue }) {
-  return (
-    <issue.Provider initialState={initialState}>
-      <DoneButton />
-    </issue.Provider>
-  );
-}
-```
-
-In the App Router, pass serializable initial data from a Server Component to the client component that renders the provider. Each provider creates its own store and uses `initialState` when it mounts. Use a React key when changing records should create a fresh store. The adapter supplies the initial snapshot to React during server rendering and hydration. [React external stores](https://react.dev/reference/react/useSyncExternalStore) · [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
-
-With Node.js 20.9 or later, run `npm run example:dev` and open the URL it prints with `/?issue=Server+draft` to see the server-seeded issue editor. To run the browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:next`. The checks cover separate server responses, matching hydration, isolation between two providers on the same page, and per-selector render counts.
-
-In the production example, updating the title added one title render and zero status renders. Toggling the status added one status render and zero title renders. Both actions left the independent provider's values and render counts unchanged.
-
-## Persist selected fields
-
-Pass a stable configuration to `useStorePersistence` from a client component. It attaches persistence in a React effect, after hydration, and cleans up the subscription when the component unmounts. In the example, only the help preference survives reload. The title and status come from the server seed.
-
-```ts
 import type { PersistOptions, Store } from "react-statelane";
 import { useStorePersistence } from "react-statelane/react";
 
-type Preferences = { theme: "light" | "dark"; activeIssue: string };
+type Settings = { theme: "light" | "dark"; selectedIssue: string };
 
-const persistence: PersistOptions<Preferences, "theme"> = {
+const options: PersistOptions<Settings, "theme"> = {
   key: "issue-editor-preferences",
   keys: ["theme"],
-  version: 2,
+  version: 1,
   storage: () => window.localStorage,
-  migrate(data, fromVersion) {
-    if (fromVersion !== 1) throw new Error("Unsupported preferences version");
-    return { theme: data === "dark-mode" ? "dark" : data === "light-mode" ? "light" : data };
-  },
   parse(data) {
-    if (typeof data !== "object" || data === null || !("theme" in data)) {
-      throw new Error("Invalid preferences");
+    if (typeof data === "object" && data !== null && "theme" in data) {
+      const { theme } = data;
+      if (theme === "light" || theme === "dark") return { theme };
     }
-    const theme = data.theme;
-    if (theme !== "light" && theme !== "dark") throw new Error("Invalid theme");
-    return { theme };
+    throw new Error("Invalid saved theme");
   },
 };
 
-export function useIssuePreferences(store: Store<Preferences>) {
-  useStorePersistence(store, persistence);
+export function useThemePersistence(store: Store<Settings>) {
+  useStorePersistence(store, options);
 }
 ```
 
-Outside React, call `persistStore(store, options)` with a synchronous storage adapter. It restores immediately and returns an unsubscribe function. Saved data is validated before it reaches the store, and a successful migration updates the stored version. Invalid data leaves the seed state in place, and a newer stored version is preserved for the newer client. An optional `onError` callback receives failures during reading, restoring, or writing.
+Call `useThemePersistence` with the store from your settings provider. A committed theme survives reloads. The selected issue keeps its initial value. You can supply `migrate(data, fromVersion)` when the saved format changes and `onError(error, phase)` to handle storage failures.
 
-Persistence tracks confirmed state. An optimistic value becomes eligible for storage when it is confirmed, even if a newer pending edit is already visible. This keeps a failed save from reappearing after reload.
+Use `persistStore(store, options)` outside React. It restores immediately and returns a cleanup function. Both APIs write confirmed values so a pending edit cannot reappear after a reload.
 
-## Run the portfolio showcase
+## API reference
 
-Use `npm run showcase:dev` to open the showcase in development, or run `npm run showcase:build` and `npm run showcase:preview` to serve the static export. The homepage walks through the response order and explains the design tradeoffs. Open `/docs/` for installation instructions, guides, and the API reference.
+| Core export or method | What it does |
+| --- | --- |
+| `createStore(initialState, options?)` | Creates a typed store. Use `options.onSubscriberError` to report subscriber failures. |
+| `getSnapshot()` | Reads the immutable state visible to the UI, including pending edits. |
+| `getInitialSnapshot()` | Reads the stable seed used during server rendering and hydration. |
+| `getConfirmedSnapshot()` | Reads the state after regular commits and confirmed optimistic edits. |
+| `commit(patchOrUpdater)` | Applies an atomic top-level patch. |
+| `beginOptimistic(patchOrUpdater)` | Applies a pending patch and returns an edit handle. |
+| `edit.confirm()` and `edit.rollback()` | Settle the edit. Each returns `true` on first settlement and `false` on subsequent calls. |
+| `subscribe(listener)` and `subscribeConfirmed(listener)` | Listen for visible or confirmed changes. Each listener receives the next and previous values. |
+| `subscribeSelector(selector, listener, isEqual?)` | Listens for selected value changes. Equality defaults to `Object.is`. |
+| `persistStore(store, options)` | Restores and persists selected fields using a synchronous storage adapter. |
 
-Run `npm run test:showcase` after installing the Playwright browser to verify the homepage walkthrough, direct documentation routes, navigation, and code copying.
+All three subscription methods return an unsubscribe function.
 
-## Development
+| React export or hook | What it does |
+| --- | --- |
+| `createStoreContext<State>()` | Creates a scoped `Provider`, `useStore`, and `useSelector`. |
+| `Provider` | Creates a store from `initialState` for its children. |
+| `useStore()` | Returns the nearest store for that context. |
+| `useSelector(selector, isEqual?)` | Reads and subscribes to a value from that store. |
+| `useStoreSelector(store, selector, isEqual?)` | Reads and subscribes to a value from a store you already have. |
+| `useStorePersistence(store, options)` | Restores persistence after hydration and detaches it on unmount. |
 
-Run `npm ci` and `npm test` from the checkout. To package a local build, run `npm pack`. It compiles the library and creates an installable tarball.
+Core types include `Store`, `StoreOptions`, `Snapshot`, `StatePatch`, `Selector`, `Equality`, `OptimisticEdit`, `PersistOptions`, `StateStorage`, and `PersistPhase`.
 
-## Delivery stages
+State accepts plain objects, dense arrays, strings, booleans, finite numbers, and `null`. Snapshots preserve unchanged references. If a selector creates a fresh object each time, pass a comparison function for the fields it returns.
 
-1. **Define the project.** Choose the failure case, scope, and behaviors to verify.
-2. **Build the TypeScript core.** Implement typed updates, stable snapshots, subscriptions, and atomic multi-field commits.
-3. **Add React and Next.js support.** Use React’s external-store API in a client entry point. Verify selector render counts and hydration with a small App Router fixture seeded by a Server Component.
-4. **Add optimistic updates.** Verify both response orders, rejection of the newest edit, and writes that touch different fields.
-5. **Add selective persistence.** Verify reloads, schema migration, invalid storage data, and precedence between server data and saved client preferences.
-6. **Build the showcase website.** Explain the design and show how state changes through an overlapping-save scenario.
+## Examples and source
 
-The portfolio case study will lead with the race condition, explain the tradeoff of field-level conflict resolution, and show the results of reproducible tests and a render-count demo.
+- Run `npm ci` and `npm run showcase:dev` in the repository. Open `/docs/` for the full guides and copyable examples. [Source repository](https://github.com/Deepraj-dev/react-statelane)
+- Run `npm run example:dev` to try the Next.js issue editor. It demonstrates overlapping saves, independent stores, and reloadable preferences. [Example source](https://github.com/Deepraj-dev/react-statelane/tree/main/examples/next-app)
+- Run `npm test` to verify the core and public types. The tests cover 48 response orders and outcomes for three overlapping edits. [Report an issue](https://github.com/Deepraj-dev/react-statelane/issues)
+
+## License
+
+MIT. [License text](https://github.com/Deepraj-dev/react-statelane/blob/main/LICENSE)
