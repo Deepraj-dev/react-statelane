@@ -1,0 +1,93 @@
+# Statelane
+
+Statelane is a TypeScript state management library for React applications that show edits immediately while saves are still in flight. Stage 3 adds React bindings and a Next.js App Router example. Order-safe optimistic updates are the next stage.
+
+## The problem
+
+An issue starts with the title “Draft.” A user renames it to “Ready,” then to “Shipped” before the first save responds. The second save succeeds and the first fails late. Restoring the snapshot taken before the first save would put “Draft” back on screen. The planned optimistic update API will keep “Shipped” by tracking each edit separately and resolving it in the context of newer writes.
+
+## Features and the problems they address
+
+| Feature | Status | Problem it solves |
+| --- | --- | --- |
+| Atomic multi-field commits | Implemented | An action that changes status and assignee publishes one consistent snapshot. |
+| Functional updates | Implemented | Each update can calculate its patch from the latest state, avoiding stale-value bugs in counters and toggles. |
+| Selector subscriptions | Implemented in the core | Consumers can subscribe to a field or a derived value and skip callbacks when that selection is unchanged. |
+| Immutable, stable snapshots | Implemented | External mutation cannot bypass notifications. Reads return the same reference until a commit changes the state. |
+| Per-instance stores and a stable initial snapshot | Implemented in the core | Provides the primitives for isolated Next.js store instances and matching initial server and client renders. |
+| Order-safe optimistic updates | Planned | A late failure can roll back its own fields while preserving newer edits. |
+| React hooks and scoped providers | Implemented | Components can share state within a subtree and subscribe only to the values they render. |
+| Next.js App Router integration | Implemented | A client provider can initialize from server data and hydrate with a matching snapshot, with independent stores across requests. |
+| Selective, versioned persistence | Planned | Chosen preferences and drafts can survive reloads and migrate when their saved format changes. In Next.js, browser storage will be read after hydration. |
+
+The first version replaces top-level fields. For the planned optimistic API, each field will be one unit of conflict resolution. Applications can put independently edited values in separate fields. Statelane will own client-side update ordering, and the application will own network requests and server-side conflict handling.
+
+## Try the core
+
+Run `npm ci` and `npm test` on Node.js 20 or later. The tests exercise the compiled entry point and the public TypeScript types.
+
+```ts
+import { createStore } from "statelane";
+
+type Issue = { title: string; status: "open" | "done"; revision: number };
+const issue = createStore<Issue>({ title: "Draft", status: "open", revision: 0 });
+
+const unsubscribe = issue.subscribeSelector(
+  (state) => state.status,
+  (status) => console.log(status),
+);
+
+issue.commit(({ revision }) => ({ title: "Ready", revision: revision + 1 }));
+issue.commit(({ revision }) => ({ status: "done", revision: revision + 1 }));
+unsubscribe();
+```
+
+The example logs `done` once. Selector subscriptions use `Object.is` by default and accept an equality function for selected objects. A commit is synchronous and accepts a top-level patch or a pure function that returns one. State uses JSON data in plain objects and dense arrays. Statelane copies and freezes input values, preserves unchanged branches, and keeps the initial snapshot stable across commits.
+
+## React and Next.js
+
+Create a typed scope in a client module, then mount its provider with the initial state. Read a selection with `useSelector` and get the store for event handlers with `useStore`. For a store you already own, call `useStoreSelector(store, selector, isEqual?)` directly.
+
+```tsx
+"use client";
+
+import { createStoreContext } from "statelane/react";
+
+type Issue = { title: string; status: "open" | "done" };
+const issue = createStoreContext<Issue>();
+
+function DoneButton() {
+  const done = issue.useSelector((state) => state.status === "done");
+  const store = issue.useStore();
+  return (
+    <button disabled={done} onClick={() => store.commit({ status: "done" })}>
+      Mark done
+    </button>
+  );
+}
+
+export function IssueEditor({ initialState }: { initialState: Issue }) {
+  return (
+    <issue.Provider initialState={initialState}>
+      <DoneButton />
+    </issue.Provider>
+  );
+}
+```
+
+In the App Router, pass serializable initial data from a Server Component to the client component that renders the provider. Each provider creates its own store and uses `initialState` when it mounts. Use a React key when changing records should create a fresh store. The adapter supplies the initial snapshot to React during server rendering and hydration. [React external stores](https://react.dev/reference/react/useSyncExternalStore) · [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+
+With Node.js 20.9 or later, run `npm run example:dev` and open the URL it prints with `/?issue=Server+draft` to see the server-seeded issue editor. To run the browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:next`. The checks cover separate server responses, matching hydration, isolation between two providers on the same page, and per-selector render counts.
+
+In the production example, updating the title added one title render and zero status renders. Toggling the status added one status render and zero title renders. Both actions left the independent provider's values and render counts unchanged.
+
+## Delivery stages
+
+1. **Define the project.** Choose the failure case, scope, and behaviors to verify.
+2. **Build the TypeScript core.** Implement typed updates, stable snapshots, subscriptions, and atomic multi-field commits.
+3. **Add React and Next.js support.** Use React’s external-store API in a client entry point. Verify selector render counts and hydration with a small App Router fixture seeded by a Server Component.
+4. **Add optimistic updates.** Verify both response orders, rejection of the newest edit, and writes that touch different fields.
+5. **Add selective persistence.** Verify reloads, schema migration, invalid storage data, and precedence between server data and saved client preferences.
+6. **Build the showcase website.** Let visitors control response order, watch the state change, and inspect the relevant API calls.
+
+The portfolio case study will lead with the race condition, explain the tradeoff of field-level conflict resolution, and show the results of reproducible tests and a render-count demo.

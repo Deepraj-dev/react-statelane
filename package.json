@@ -1,0 +1,52 @@
+{
+  "name": "statelane",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A TypeScript state store for React applications",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --ignoreConfig --noEmit --strict --exactOptionalPropertyTypes --module nodenext test/types.ts",
+    "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
+    "example:dev": "npm run build && next dev examples/next-app",
+    "example:build": "npm run build && next build examples/next-app",
+    "test:next": "npm run example:build && playwright test"
+  },
+  "dependencies": {
+    "use-sync-external-store": "^1.6.0"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/react": "19.3.3",
+    "@types/use-sync-external-store": "0.0.6",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3"
+  }
+}
