@@ -4,9 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { createStoreContext, useStorePersistence } from "react-statelane/react";
 
 const issue = createStoreContext();
-const selectTitle = (state) => state.title;
-const selectStatus = (state) => ({ status: state.status });
-const equalStatus = (previous, current) => previous.status === current.status;
 const preferenceStorage = {
   key: "react-statelane:issue-editor-preferences",
   keys: ["showSaveHelp"],
@@ -34,13 +31,13 @@ function useCommitProbe() {
 }
 
 function IssueTitle() {
-  const title = issue.useSelector(selectTitle);
+  const title = issue.useField("title");
   const output = useCommitProbe();
   return <p>Title <span ref={output} data-testid="title">{title}</span></p>;
 }
 
 function IssueStatus() {
-  const { status } = issue.useSelector(selectStatus, equalStatus);
+  const status = issue.useField("status");
   const output = useCommitProbe();
   return <p>Status <span ref={output} data-testid="status">{status}</span></p>;
 }

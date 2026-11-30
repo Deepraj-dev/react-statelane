@@ -144,7 +144,7 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible { outline: 3
   .footer-inner nav { grid-row: 1; grid-column: 2; }
   .footer-inner { gap: 0.35rem; padding-block: 0.85rem; }
 }
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   :root { --header-height: 6.75rem; }
   .header-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 0.25rem 0.75rem; padding-block: 0.5rem; }
   .header-inner a { min-block-size: 2.75rem; }

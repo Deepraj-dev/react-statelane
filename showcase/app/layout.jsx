@@ -5,6 +5,7 @@ import { CursorTrail } from "./cursor-trail.jsx";
 import "./theme.css";
 import "./showcase.css";
 import "./docs.css";
+import "./benchmarks/benchmarks.css";
 import "./motion.css";
 
 const defaultTheme = "dark";

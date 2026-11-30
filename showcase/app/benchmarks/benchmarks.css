@@ -1,0 +1,65 @@
+.benchmark-page { padding-block: clamp(2.5rem, 6vw, 5rem); }
+.benchmark-intro { max-width: 46rem; }
+.benchmark-intro h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1.1; letter-spacing: -0.058em; font-weight: 830; }
+.benchmark-intro > p { margin-top: 0.85rem; color: var(--copy); }
+.benchmark-intro > .reference-link { margin-bottom: 0.9rem; }
+.benchmark-intro + .code-block { margin-top: 1.5rem; }
+.benchmark-page code { color: var(--blue-dark); overflow-wrap: anywhere; }
+.benchmark-overview {
+  max-width: 62rem;
+  margin-top: clamp(1.6rem, 4vw, 2.7rem);
+  padding: clamp(1rem, 3.8vw, 2.35rem);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--accent-surface);
+}
+.benchmark-overview > p { max-width: 43rem; margin-top: 0.8rem; color: var(--copy); }
+.benchmark-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: clamp(0.9rem, 2vw, 1.4rem);
+  margin-top: clamp(1.2rem, 2.8vw, 1.8rem);
+}
+.benchmark-comparison .benchmark-case {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+.benchmark-comparison .benchmark-case p { font-size: 0.95rem; line-height: 1.55; }
+.benchmark-comparison .benchmark-direct { background: var(--lavender); border-color: var(--accent-line); }
+.benchmark-call-count { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.55rem; }
+.benchmark-call-count strong { color: var(--blue-dark); font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; letter-spacing: -0.055em; font-variant-numeric: tabular-nums; }
+.benchmark-comparison .benchmark-typical-time { margin-top: auto; padding-top: 0.7rem; border-top: 1px solid var(--line); }
+.benchmark-typical-time strong { color: var(--ink); }
+.benchmark-overview .benchmark-units { margin-top: 1.15rem; font-size: 0.9rem; }
+.benchmark-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.35rem; }
+.benchmark-details {
+  margin-top: clamp(2rem, 4.5vw, 3.25rem);
+  padding: 0.85rem clamp(0.9rem, 3vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--accent-surface);
+}
+.benchmark-details summary { min-height: 2.75rem; padding-block: 0.55rem; cursor: pointer; color: var(--blue-dark); font-weight: 780; }
+.benchmark-details summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.benchmark-details > p { margin-top: 0.7rem; color: var(--copy); }
+.benchmark-details[open] { padding-bottom: clamp(1rem, 3vw, 1.6rem); }
+.benchmark-workload, .benchmark-notes { margin-top: clamp(1.7rem, 4vw, 2.8rem); }
+.benchmark-page h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.2; letter-spacing: -0.045em; }
+.benchmark-workload > p, .benchmark-notes > p { margin-top: 0.7rem; color: var(--copy); }
+.benchmark-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+.benchmark-case { min-width: 0; padding: clamp(0.95rem, 2.25vw, 1.3rem); border: 1px solid var(--line); border-radius: 0.65rem; background: var(--card); }
+.benchmark-case > p { color: var(--muted); font-size: 0.85rem; }
+.benchmark-method { margin-top: 1.1rem; }
+.benchmark-method p { font-size: 0.92rem; font-weight: 780; }
+.benchmark-bar { height: 0.4rem; margin-block: 0.35rem; border-radius: 1rem; background: var(--inset-surface); overflow: hidden; }
+.benchmark-bar span { display: block; height: 100%; border-radius: inherit; background: var(--button-line); }
+.benchmark-bar[data-indexed] span { background: var(--blue); }
+.benchmark-method dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0; }
+.benchmark-method dt { color: var(--muted); font-size: 0.75rem; line-height: 1.3; }
+.benchmark-method dd { margin: 0.15rem 0 0; font-size: 0.86rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.benchmark-notes { max-width: 46rem; }
+@media (max-width: 480px) {
+  .benchmark-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

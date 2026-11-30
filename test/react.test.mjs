@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { createStore } from "react-statelane";
-import { createStoreContext, useStoreSelector } from "react-statelane/react";
+import { createStoreContext, useStoreField, useStoreSelector } from "react-statelane/react";
 
 test("an existing store renders its initial snapshot on the server", () => {
   const store = createStore({ title: "Seed" });
@@ -11,10 +11,11 @@ test("an existing store renders its initial snapshot on the server", () => {
 
   function View() {
     const title = useStoreSelector(store, (state) => state.title);
-    return createElement("p", null, title);
+    const directTitle = useStoreField(store, "title");
+    return createElement("p", null, `${title} / ${directTitle}`);
   }
 
-  equal(renderToString(createElement(View)), "<p>Seed</p>");
+  equal(renderToString(createElement(View)), "<p>Seed / Seed</p>");
   equal(store.getSnapshot().title, "Client edit");
 });
 

@@ -1,6 +1,6 @@
-import { deepStrictEqual, equal, throws } from "node:assert/strict";
+import { deepStrictEqual, equal, rejects, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { createStore } from "react-statelane";
+import { createStore, runOptimistic } from "react-statelane";
 
 const responseOrders = [
   [0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0],
@@ -125,4 +125,58 @@ test("functional optimistic updates are evaluated once and validation is atomic"
   equal(calls, 1);
   second.rollback();
   equal(store.getSnapshot().count, 0);
+});
+
+test("runOptimistic shows changes before the operation and returns its result after confirmation", async () => {
+  const store = createStore({ count: 0 });
+  let resolveRequest;
+  const request = new Promise((resolve) => { resolveRequest = resolve; });
+  const response = { revision: 2 };
+  const save = runOptimistic(store, ({ count }) => ({ count: count + 1 }), () => {
+    equal(store.getSnapshot().count, 1);
+    equal(store.getConfirmedSnapshot().count, 0);
+    return request;
+  });
+  equal(store.getSnapshot().count, 1);
+  equal(store.getConfirmedSnapshot().count, 0);
+  resolveRequest(response);
+  equal(await save, response);
+  equal(store.getConfirmedSnapshot().count, 1);
+});
+
+test("runOptimistic rolls back synchronous throws and skips the operation when the patch is invalid", async () => {
+  const store = createStore({ title: "Draft" });
+  const failure = new Error("Save failed before sending");
+  await rejects(runOptimistic(store, { title: "Ready" }, () => {
+    throw failure;
+  }), (error) => error === failure);
+  equal(store.getSnapshot().title, "Draft");
+  equal(store.getConfirmedSnapshot().title, "Draft");
+
+  let started = false;
+  await rejects(runOptimistic(store, { title: undefined }, () => {
+    started = true;
+  }), TypeError);
+  equal(started, false);
+});
+
+test("runOptimistic settles out-of-order requests independently and preserves newer writes", async () => {
+  const store = createStore({ title: "Draft" });
+  let rejectEarlier;
+  let resolveLater;
+  const earlier = new Promise((_, reject) => { rejectEarlier = reject; });
+  const later = new Promise((resolve) => { resolveLater = resolve; });
+  const failure = new Error("Earlier save failed");
+  const first = runOptimistic(store, { title: "Ready" }, () => earlier);
+  const second = runOptimistic(store, { title: "Shipped" }, () => later);
+  equal(store.getSnapshot().title, "Shipped");
+  equal(store.getConfirmedSnapshot().title, "Draft");
+
+  resolveLater("saved");
+  equal(await second, "saved");
+  const firstFailure = rejects(first, (error) => error === failure);
+  rejectEarlier(failure);
+  await firstFailure;
+  equal(store.getSnapshot().title, "Shipped");
+  equal(store.getConfirmedSnapshot().title, "Shipped");
 });

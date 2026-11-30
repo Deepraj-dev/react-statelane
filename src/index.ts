@@ -1,4 +1,4 @@
-import { createStateCopier } from "./state.js";
+import { createStateCopier, readOwnField } from "./state.js";
 import type { Data } from "./state.js";
 
 export { persistStore } from "./persistence.js";
@@ -50,10 +50,36 @@ export interface StoreOptions {
   onSubscriberError?: (error: unknown) => void;
 }
 
+export interface FieldStore<State extends object> extends Store<State> {
+  /** Observe visible changes to one top-level field. */
+  subscribeField<Key extends Extract<keyof Snapshot<State>, string>>(
+    key: Key,
+    listener: Listener<Snapshot<State>[Key]>,
+  ): () => void;
+}
+
+/** Apply an optimistic edit and settle it when the operation completes. */
+export async function runOptimistic<State extends object, Result>(
+  store: Store<State>,
+  update: StateUpdate<NoInfer<State>>,
+  operation: () => Result,
+): Promise<Awaited<Result>> {
+  const edit = store.beginOptimistic(update);
+  let result: Awaited<Result>;
+  try {
+    result = await operation();
+  } catch (error) {
+    edit.rollback();
+    throw error;
+  }
+  edit.confirm();
+  return result;
+}
+
 export function createStore<State extends object>(
   initialState: State,
   options: StoreOptions = {},
-): Store<State> {
+): FieldStore<State> {
   type StateSnapshot = Snapshot<State>;
   type Subscription = { listener: Listener<StateSnapshot>; active: boolean };
   type Notification = {
@@ -66,6 +92,7 @@ export function createStore<State extends object>(
   const initial = Object.freeze(Object.fromEntries(copyEntries(initialState))) as StateSnapshot;
   const pending = new Map<string, PendingWrite[]>();
   const subscriptions = new Set<Subscription>();
+  const fieldSubscriptions = new Map<string, Set<Subscription>>();
   const confirmedSubscriptions = new Set<Subscription>();
   const notifications: Notification[] = [];
   let snapshot = initial;
@@ -88,6 +115,26 @@ export function createStore<State extends object>(
 
   function subscribeConfirmed(listener: Listener<StateSnapshot>): () => void {
     return subscribeTo(confirmedSubscriptions, listener);
+  }
+
+  function subscribeField<Key extends Extract<keyof StateSnapshot, string>>(
+    key: Key,
+    listener: Listener<StateSnapshot[Key]>,
+  ): () => void {
+    let subscribers = fieldSubscriptions.get(key);
+    if (!subscribers) {
+      subscribers = new Set();
+      fieldSubscriptions.set(key, subscribers);
+    }
+    const unsubscribe = subscribeTo(subscribers, (current, previous) => {
+      listener(readOwnField(current, key), readOwnField(previous, key));
+    });
+    return () => {
+      unsubscribe();
+      if (subscribers.size === 0 && fieldSubscriptions.get(key) === subscribers) {
+        fieldSubscriptions.delete(key);
+      }
+    };
   }
 
   function publish(): void {
@@ -164,9 +211,21 @@ export function createStore<State extends object>(
       : updateSnapshot(previousConfirmed, confirmed);
 
     if (snapshot !== previous) {
-      notifications.push({ current: snapshot, previous, recipients: [...subscriptions] });
+      if (subscriptions.size > 0) {
+        notifications.push({ current: snapshot, previous, recipients: [...subscriptions] });
+      }
+      if (fieldSubscriptions.size > 0) {
+        const currentValues = snapshot as Record<string, Data>;
+        const previousValues = previous as Record<string, Data>;
+        for (const [key] of visible) {
+          const subscribers = fieldSubscriptions.get(key);
+          if (subscribers && !Object.is(readField(currentValues, key), readField(previousValues, key))) {
+            notifications.push({ current: snapshot, previous, recipients: [...subscribers] });
+          }
+        }
+      }
     }
-    if (confirmedSnapshot !== previousConfirmed) {
+    if (confirmedSnapshot !== previousConfirmed && confirmedSubscriptions.size > 0) {
       notifications.push({
         current: confirmedSnapshot,
         previous: previousConfirmed,
@@ -258,6 +317,7 @@ export function createStore<State extends object>(
     beginOptimistic,
     subscribe,
     subscribeConfirmed,
+    subscribeField,
     subscribeSelector,
   };
 }

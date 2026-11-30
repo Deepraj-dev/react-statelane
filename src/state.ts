@@ -1,5 +1,13 @@
 export type Data = null | boolean | number | string | readonly Data[] | { readonly [key: string]: Data };
 
+export function readOwnField<Values extends object, Key extends keyof Values>(
+  values: Values,
+  key: Key,
+): Values[Key] {
+  // An absent optional field must never read through Object.prototype.
+  return Object.hasOwn(values, key) ? values[key] : undefined as Values[Key];
+}
+
 function readProperty(descriptor: PropertyDescriptor | undefined): unknown {
   if (!descriptor?.enumerable || !("value" in descriptor)) {
     throw new TypeError("State must contain enumerable data properties");

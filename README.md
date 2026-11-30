@@ -83,6 +83,18 @@ export function IssueEditor({ initialState }: { initialState: Issue }) {
 
 In your React app, render `<IssueEditor initialState={{ title: "Draft", status: "open" }} />`. Type into the field and click **Mark done** to update the store. If you already have a store instance, call `useStoreSelector(store, selector, isEqual?)` directly.
 
+### Subscribe to one field
+
+For one top-level value, the repository build provides `issue.useField("title")` inside a provider or `useStoreField(store, "title")` with an existing store. A status update skips the title subscription. For a value computed from multiple fields, use a selector.
+
+```js
+const stop = store.subscribeField("title", (next, previous) => {
+  console.log(previous, "→", next);
+});
+```
+
+The same subscription observes visible optimistic updates and rollbacks that change the title. Call `stop()` when the listener is no longer needed.
+
 ## Next.js App Router
 
 Place the editor above in `app/issue-editor.tsx`, then add `app/page.tsx`. The Server Component passes plain initial data to the client provider.
@@ -122,6 +134,26 @@ console.log(issue.getSnapshot().title); // Shipped
 ```
 
 Writes are ordered per top-level field. If the newest pending write fails, the store reveals the previous pending or confirmed value. Put independently edited values in separate fields. Your application handles requests, retries, and server-side conflicts.
+
+### Settle a save automatically
+
+`runOptimistic` applies a patch, runs your save function, and settles the edit based on the result. It is available in the repository build ahead of the next npm release.
+
+```js
+import { createStore, runOptimistic } from "react-statelane";
+
+const issue = createStore({ title: "Draft" });
+const save = runOptimistic(issue, { title: "Ready" }, async () => {
+  return { revision: 2 }; // Replace with your application's save request.
+});
+
+console.log(issue.getSnapshot().title);          // Ready
+console.log(issue.getConfirmedSnapshot().title); // Draft
+console.log((await save).revision);              // 2
+console.log(issue.getConfirmedSnapshot().title); // Ready
+```
+
+If the request throws or rejects, the helper rolls back that edit and rejects with the original error. With `fetch`, check `response.ok` and throw on failure so the helper can roll back. The same write-order rules apply when requests overlap.
 
 ## Persistence
 
@@ -168,23 +200,26 @@ Use `persistStore(store, options)` outside React. It restores immediately and re
 | `getConfirmedSnapshot()` | Reads the state after regular commits and confirmed optimistic edits. |
 | `commit(patchOrUpdater)` | Applies an atomic top-level patch. |
 | `beginOptimistic(patchOrUpdater)` | Applies a pending patch and returns an edit handle. |
+| `runOptimistic(store, patchOrUpdater, operation)` | Applies a pending patch and settles it when the operation succeeds or fails. Returns a promise for the operation's result. |
 | `edit.confirm()` and `edit.rollback()` | Settle the edit. Each returns `true` on first settlement and `false` on subsequent calls. |
 | `subscribe(listener)` and `subscribeConfirmed(listener)` | Listen for visible or confirmed changes. Each listener receives the next and previous values. |
 | `subscribeSelector(selector, listener, isEqual?)` | Listens for selected value changes. Equality defaults to `Object.is`. |
+| `subscribeField(key, listener)` | Listens for visible changes to one top-level field. |
 | `persistStore(store, options)` | Restores and persists selected fields using a synchronous storage adapter. |
 
-All three subscription methods return an unsubscribe function.
+Subscription methods return an unsubscribe function.
 
 | React export or hook | What it does |
 | --- | --- |
-| `createStoreContext<State>()` | Creates a scoped `Provider`, `useStore`, and `useSelector`. |
+| `createStoreContext<State>()` | Creates a scoped `Provider`, `useStore`, `useSelector`, and `useField`. |
 | `Provider` | Creates a store from `initialState` for its children. |
 | `useStore()` | Returns the nearest store for that context. |
 | `useSelector(selector, isEqual?)` | Reads and subscribes to a value from that store. |
 | `useStoreSelector(store, selector, isEqual?)` | Reads and subscribes to a value from a store you already have. |
+| `useField(key)` and `useStoreField(store, key)` | Read and subscribe to one field in a scoped or existing store. |
 | `useStorePersistence(store, options)` | Restores persistence after hydration and detaches it on unmount. |
 
-Core types include `Store`, `StoreOptions`, `Snapshot`, `StatePatch`, `Selector`, `Equality`, `OptimisticEdit`, `PersistOptions`, `StateStorage`, and `PersistPhase`.
+Core types include `Store`, `FieldStore`, `StoreOptions`, `Snapshot`, `StatePatch`, `Selector`, `Equality`, `OptimisticEdit`, `PersistOptions`, `StateStorage`, and `PersistPhase`. `createStore` returns a `FieldStore`, which also implements the base `Store` interface.
 
 State accepts plain objects, dense arrays, strings, booleans, finite numbers, and `null`. Snapshots preserve unchanged references. If a selector creates a fresh object each time, pass a comparison function for the fields it returns.
 
@@ -193,6 +228,7 @@ State accepts plain objects, dense arrays, strings, booleans, finite numbers, an
 - Run `npm ci` and `npm run showcase:dev` in the repository. Open `/docs/` for the full guides and copyable examples. [Source repository](https://github.com/Deepraj-dev/react-statelane)
 - Run `npm run example:dev` to try the Next.js issue editor. It demonstrates overlapping saves, independent stores, and reloadable preferences. [Example source](https://github.com/Deepraj-dev/react-statelane/tree/main/examples/next-app)
 - Run `npm test` to verify the core and public types. The tests cover 48 response orders and outcomes for three overlapping edits. [Report an issue](https://github.com/Deepraj-dev/react-statelane/issues)
+- Run `npm run benchmark` to compare general selectors and field subscriptions across three issue board sizes. The website displays the recorded Node.js run and its methodology at `/benchmarks/`.
 
 ## License
 

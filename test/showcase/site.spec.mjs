@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test("the homepage walks through overlapping saves and links to the guide", async ({ page }) => {
@@ -130,14 +131,14 @@ test("the API reference links to examples for each public entry point", async ({
   const reference = page.getByRole("main");
   for (const api of [
     "createStore<State>", "getInitialSnapshot()", "getSnapshot()", "getConfirmedSnapshot()",
-    "commit(", "subscribe(", "subscribeConfirmed(", "subscribeSelector(", "beginOptimistic(",
+    "commit(", "subscribe(", "subscribeConfirmed(", "subscribeSelector(", "subscribeField(", "beginOptimistic(", "runOptimistic(",
     "edit.confirm()", "edit.rollback()", "createStoreContext<State>", "Provider",
-    "useStore()", "useSelector(", "useStoreSelector(", "useStorePersistence(", "persistStore(",
+    "useStore()", "useSelector(", "useStoreSelector(", "useField(", "useStoreField(", "useStorePersistence(", "persistStore(",
     "StateStorage", "PersistOptions", "PersistPhase",
   ]) {
     await expect(reference).toContainText(api);
   }
-  await reference.getByRole("link", { name: "all three subscriptions" }).click();
+  await reference.getByRole("link", { name: "snapshot and selector subscriptions" }).click();
   const subscriptions = page.getByRole("region", { name: "subscribe-to-state.ts" });
   await expect(subscriptions).toContainText("subscribeConfirmed");
   await expect(subscriptions).toContainText("stopVisible()");
@@ -145,6 +146,76 @@ test("the API reference links to examples for each public entry point", async ({
   await expect(page.getByRole("region", { name: "memory-storage.ts" })).toContainText("persistStore");
   await expect(page.getByRole("region", { name: "theme-persistence.tsx" })).toContainText("useStorePersistence");
   await expect(page.getByRole("main")).not.toContainText("useState");
+});
+
+test("the benchmark links to React and Next.js examples and fits on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Benchmarks" }).click();
+  await expect(page.getByRole("heading", { name: "Performance benchmarks" })).toBeInViewport();
+  const overview = page.getByRole("region", { name: "One title change on a 1,000-issue board" });
+  await expect(overview.locator(".benchmark-comparison")).toHaveCSS("display", "grid");
+  const mobileCards = overview.getByRole("article");
+  const [first, second] = await Promise.all([mobileCards.first().boundingBox(), mobileCards.last().boundingBox()]);
+  expect(second.y - (first.y + first.height)).toBeGreaterThanOrEqual(12);
+  await expect(overview).toContainText("Both approaches notify only the changed row.");
+  await expect(overview).toContainText("1,000 selector calls");
+  await expect(overview).toContainText("0 selector calls");
+  await expect(overview).toContainText("24.5 µs");
+  const rename = page.getByRole("region", { name: "Rename one issue" });
+  const overlap = page.getByRole("region", { name: "Settle two overlapping saves" });
+  await expect(rename).toBeHidden();
+  await page.getByText("See all results for 100, 500, and 1,000 issues").click();
+  await expect(rename.getByRole("article")).toHaveCount(3);
+  await expect(overlap.getByRole("article")).toHaveCount(3);
+  await expect(rename.getByRole("article").last()).toContainText("1 listener notification per operation in both modes.");
+  await expect(overlap.getByRole("article").last()).toContainText("2,000");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole("link", { name: "React examples" }).click();
+  await expect(page.getByRole("region", { name: "App.tsx · Field subscriptions" })).toContainText("useStoreField");
+  await expect(page.getByRole("region", { name: "App.tsx · Issue board" })).toContainText("Review keyboard navigation");
+  await page.goBack();
+  await page.getByRole("link", { name: "Next.js example" }).click();
+  await expect(page.getByRole("region", { name: "app/field-board/page.tsx" })).toContainText("initialState={project.issues}");
+  const board = page.getByRole("region", { name: "app/field-board/issue-board.tsx" });
+  await expect(board).toContainText("board.useField(id)");
+  await expect(board).toContainText("board.useSelector");
+});
+
+test("the benchmark source link opens the exact script and lets readers copy it", async ({ context, page }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/benchmarks/");
+  await page.getByRole("link", { name: "View the benchmark script" }).click();
+  await expect(page).toHaveURL(/\/benchmarks\/source\/$/);
+  const shell = page.getByRole("figure");
+  const source = (await readFile(new URL("../../benchmarks/issue-board.mjs", import.meta.url), "utf8")).trim();
+  const snippet = page.getByRole("region", { name: "benchmarks/issue-board.mjs", exact: true });
+  await expect(snippet).toContainText("const sizes = [100, 500, 1000]");
+  await shell.getByRole("button", { name: "Copy code" }).click();
+  await expect(shell.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+  await page.getByRole("link", { name: "Back to benchmarks" }).click();
+  await expect(page.getByRole("heading", { name: "Performance benchmarks" })).toBeInViewport();
+  const comparison = page.locator(".benchmark-comparison");
+  await expect(comparison).toHaveCSS("display", "grid");
+  const desktopCards = comparison.getByRole("article");
+  const [firstCard, secondCard] = await Promise.all([desktopCards.first().boundingBox(), desktopCards.last().boundingBox()]);
+  expect(secondCard.y).toBe(firstCard.y);
+  expect(secondCard.x - (firstCard.x + firstCard.width)).toBeGreaterThanOrEqual(16);
+});
+
+test("the optimistic guide links to the TypeScript, React, and Next.js save examples", async ({ page }) => {
+  await page.goto("/docs/optimistic-updates/#network");
+  const request = page.getByRole("region", { name: "save-title.ts", exact: true });
+  await expect(request).toContainText("runOptimistic(store, { title }, () => send(title))");
+  await page.getByRole("link", { name: "Next.js page", exact: true }).click();
+  await expect(page.getByRole("region", { name: "app/optimistic/page.tsx", exact: true }))
+    .toContainText("initialTitle={issue.title}");
+  await page.getByRole("link", { name: "optimistic editor from the React guide" }).click();
+  const editor = page.getByRole("region", { name: "optimistic-editor.tsx", exact: true });
+  await expect(editor).toContainText("runOptimistic");
+  await expect(editor).toContainText("Try a failed save");
 });
 
 test("all guides load directly and desktop docs link to page sections", async ({ request, page }) => {
@@ -193,7 +264,7 @@ for (const viewport of [{ width: 1440, height: 760 }, { width: 375, height: 812 
   test(`links to docs headings clear the sticky header at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/docs/api/");
-    await page.getByRole("link", { name: "all three subscriptions" }).click();
+    await page.getByRole("link", { name: "snapshot and selector subscriptions" }).click();
     await expect(page).toHaveURL(/\/docs\/store\/#subscriptions$/);
     const heading = page.getByRole("heading", { name: "Subscribe to what you need" });
     await expect(heading).toBeInViewport();

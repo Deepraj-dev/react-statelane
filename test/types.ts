@@ -1,5 +1,5 @@
-import { createStore, persistStore } from "react-statelane";
-import { createStoreContext, useStorePersistence, useStoreSelector } from "react-statelane/react";
+import { createStore, persistStore, runOptimistic, type Store } from "react-statelane";
+import { createStoreContext, useStoreField, useStorePersistence, useStoreSelector } from "react-statelane/react";
 
 const store = createStore<{ count: number; tags: string[]; title?: string }>({
   count: 0,
@@ -23,10 +23,29 @@ const rolledBack: boolean = edit.rollback();
 // @ts-expect-error Optimistic patches use the same state schema as regular commits.
 store.beginOptimistic({ count: "1" });
 
+const saveResult: Promise<{ revision: number }> = runOptimistic(
+  store,
+  (state) => ({ count: state.count + 1, tags: state.tags }),
+  async () => ({ revision: 2 }),
+);
+const synchronousResult: Promise<number> = runOptimistic(store, { count: 3 }, () => 3);
+// @ts-expect-error An optimistic task cannot change the store's state type.
+runOptimistic(store, { count: "1" }, async () => {});
+// @ts-expect-error Optimistic patches cannot introduce out-of-schema fields.
+runOptimistic(store, { count: 1, missing: true }, async () => {});
+
 const scope = createStoreContext<{ count: number }>();
 const selected: number = scope.useSelector((state) => state.count);
 const fromStore: string | undefined = useStoreSelector(store, (state) => state.title);
 scope.useStore().commit({ count: selected });
+const fieldCount: number = scope.useField("count");
+const fieldTitle: string | undefined = useStoreField(store, "title");
+const regularStore: Store<{ count: number }> = scope.useStore();
+store.subscribeField("count", (next, previous) => (next - previous).toFixed());
+// @ts-expect-error A field subscription must use a key from the store.
+store.subscribeField("missing", () => {});
+// @ts-expect-error A scoped field must belong to the store type.
+scope.useField("title");
 // @ts-expect-error A scoped selector can only read fields belonging to that store type.
 scope.useSelector((state) => state.title);
 

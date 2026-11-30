@@ -2,6 +2,45 @@ import { deepStrictEqual, equal, notEqual, throws } from "node:assert/strict";
 import { test } from "node:test";
 import { createStore } from "react-statelane";
 
+test("field subscribers receive only visible changes to their own field", () => {
+  const store = createStore({ title: "Draft", status: "open" });
+  const seen = [];
+  store.subscribeField("title", (next, previous) => seen.push([next, previous]));
+  store.commit({ status: "done" });
+  store.commit({ title: "Draft" });
+
+  const earlier = store.beginOptimistic({ title: "Ready" });
+  const later = store.beginOptimistic({ title: "Shipped" });
+  later.rollback();
+  earlier.confirm();
+  deepStrictEqual(seen, [["Ready", "Draft"], ["Shipped", "Ready"], ["Ready", "Shipped"]]);
+  equal(store.getConfirmedSnapshot().title, "Ready");
+});
+
+test("field subscriptions preserve queued writes and unsubscribe without removing newer listeners", () => {
+  const store = createStore({ count: 0, status: "open" });
+  const seen = [];
+  const stop = store.subscribeField("count", () => seen.push("stopped"));
+  stop();
+  store.subscribeField("count", (next) => {
+    seen.push(next);
+    if (next === 1) store.commit({ count: 2, status: "closed" });
+  });
+  stop();
+  store.subscribeField("status", (next) => seen.push(next));
+  store.commit({ count: 1, status: "review" });
+  deepStrictEqual(seen, [1, "review", 2, "closed"]);
+});
+
+test("field subscriptions treat absent optional keys as undefined", () => {
+  const store = createStore({});
+  const seen = [];
+  store.subscribeField("constructor", (next, previous) => seen.push([next, previous]));
+  const edit = store.beginOptimistic({ constructor: "draft" });
+  edit.rollback();
+  deepStrictEqual(seen, [["draft", undefined], [undefined, "draft"]]);
+});
+
 test("a multi-field commit emits a single consistent snapshot", () => {
   const store = createStore({ status: "open", assignee: null });
   const updates = [];

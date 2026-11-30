@@ -46,6 +46,7 @@
     "prepack": "npm run build",
     "typecheck": "tsc --ignoreConfig --noEmit --strict --exactOptionalPropertyTypes --module nodenext test/types.ts",
     "test": "npm run build && npm run typecheck && node --test test/*.test.mjs",
+    "benchmark": "npm run build && node benchmarks/issue-board.mjs",
     "example:dev": "npm run build && next dev examples/next-app",
     "example:build": "npm run build && next build examples/next-app",
     "test:next": "npm run example:build && playwright test",

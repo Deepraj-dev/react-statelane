@@ -3,8 +3,9 @@ import { overlappingSaves } from "../examples.js";
 import { CodeBlock } from "./code-block.jsx";
 import { InstallTabs } from "./doc-controls.jsx";
 import {
-  attachStorage, commitFields, existingReactStore, nextTwoEditors, reactSelection,
-  readSnapshots, saveTitle, settleEdit, subscriptions, typedStore,
+  attachStorage, commitFields, existingReactStore, fieldSubscription, issueBoardClient, nextIssueBoardPage,
+  nextOptimisticPage, nextTwoEditors, reactFieldSubscription, reactIssueBoardApp, reactOptimisticEditor,
+  reactSelection, readSnapshots, saveTitle, settleEdit, subscriptions, typedStore,
 } from "./guide-examples.js";
 
 const section = (id, title, content) => ({ id, title, content });
@@ -256,6 +257,11 @@ export const docPages = {
         <CodeBlock label="subscribe-to-state.ts" code={subscriptions} />
         <p>Selector equality defaults to <code>Object.is</code>. A selector that creates a new object can use a comparison function to skip equivalent results.</p>
       </>),
+      section("field-subscriptions", "Subscribe to one field", <>
+        <p>Use <code>subscribeField(key, listener)</code> when your listener needs one top-level value. A change to <code>status</code> skips title subscribers entirely. Direct subscriptions receive visible optimistic writes and rollbacks when they change the field.</p>
+        <p>This API is available in the <Link href="/docs/#install">repository build</Link>. Use <code>subscribeSelector</code> for values derived from multiple fields. See the <Link href="/benchmarks/">performance benchmarks</Link> for measured results.</p>
+        <CodeBlock label="subscribe-to-one-field.ts" code={fieldSubscription} />
+      </>),
       section("state-shape", "Choose what belongs in the store", <>
         <p>Keep values that several components read or update together in a scoped store. A dialog's open state or an input draft used by one component can stay in local React state.</p>
         <p>Keep independently saved values in separate top-level fields. A patch replaces an entire nested object when that object is the value of one field.</p>
@@ -281,6 +287,22 @@ export const docPages = {
         <CodeBlock lang="tsx" label="App.tsx · Existing store" code={existingReactStore} />
         <p>When a scoped component only needs to dispatch actions, <code>useStore()</code> gives it the store instance. Call <code>useSelector()</code> in components that also render state.</p>
       </>),
+      section("react-fields", "Read one field directly", <>
+        <p>Use the scoped <code>useField(key)</code> hook inside a provider. If you already have a store, pass it to <code>useStoreField(store, key)</code>. Both subscribe only to the named field. For computed values, use a selector.</p>
+        <CodeBlock lang="tsx" label="App.tsx · Field subscriptions" code={reactFieldSubscription} />
+        <p>These hooks are available in the <Link href="/docs/#install">repository build</Link>. In Next.js, keep a request-specific store inside the provider and seed it from server data.</p>
+      </>),
+      section("react-field-board", "Use field subscriptions on an issue board", <>
+        <p>Add <code>issue-board.tsx</code> next to <code>App.tsx</code>. The board is keyed by issue ID, so each row can use <code>useField(id)</code>. Use a selector for the open count because it reads across the whole board.</p>
+        <CodeBlock lang="tsx" label="issue-board.tsx" code={issueBoardClient} />
+        <CodeBlock lang="tsx" label="App.tsx · Issue board" code={reactIssueBoardApp} />
+        <p>Click <strong>Mark Review keyboard navigation done</strong>. The changed row updates and the count drops from two to one. The other row's field subscription stays idle. See the <Link href="/benchmarks/">benchmarks</Link> for the same subscription pattern at larger board sizes.</p>
+      </>),
+      section("optimistic-saves", "Save edits optimistically", <>
+        <p>Try <code>runOptimistic</code> with a <Link href="/docs/#install">tarball built from the repository</Link>. Save this example as <code>App.tsx</code> in a React app. The scoped store holds the visible title and any failed save message.</p>
+        <CodeBlock lang="tsx" label="optimistic-editor.tsx" code={reactOptimisticEditor} />
+        <p>Click <strong>Save Ready</strong>, wait for it to finish, then click <strong>Try a failed save</strong>. The title changes to <strong>Shipped</strong> immediately, then returns to <strong>Ready</strong> when the request fails. Replace <code>simulateSave</code> with your application's save function.</p>
+      </>),
       section("react-persistence", "Save preferences across reloads", <>
         <p>Call <code>useStorePersistence(store, options)</code> from a component that owns the persistence lifecycle. See the <Link href="/docs/persistence/#attach">complete React preferences example</Link> for storage, validation, and migration.</p>
       </>),
@@ -299,10 +321,23 @@ export const docPages = {
       section("hydration", "Keep the initial render consistent", <>
         <p>Keep the store instance inside the provider and pass the same initial data through server rendering and hydration. The React adapter reads <code>getInitialSnapshot()</code> during both phases.</p>
         <p>Use <Link href="/docs/persistence/">the persistence hook</Link> for browser-only preferences. It reads storage in an effect after hydration, then applies the selected fields.</p>
+        <p><Link href="/docs/react/#react-fields">Direct field hooks</Link> also read the initial server seed during hydration. The runnable Next.js editor uses them to subscribe to the title and status separately.</p>
+      </>),
+      section("next-field-board", "Seed a field-subscribed issue board", <>
+        <p>Add both files to <code>app/field-board/</code> and open <code>/field-board</code>. The Server Component passes issue data as props. The Client Component creates the provider, subscribes each row to its issue, and handles edits after hydration.</p>
+        <CodeBlock lang="tsx" label="app/field-board/page.tsx" code={nextIssueBoardPage} />
+        <CodeBlock lang="tsx" label="app/field-board/issue-board.tsx" code={issueBoardClient} />
+        <p>Click <strong>Mark Check mobile navigation done</strong>. The open count drops to zero and <strong>Verify docs links</strong> stays done. In your app, load the project on the server and pass the resulting plain data. A different project ID mounts a fresh store.</p>
+        <p>Try this with a <Link href="/docs/#install">tarball built from the repository</Link>. Compare the same pattern in the <Link href="/docs/react/#react-field-board">React issue board</Link>.</p>
       </>),
       section("isolation", "Mount two independent editors", <>
         <p>Keep <code>app/issue-editor.tsx</code> from above, then add this page. At <code>/issues</code>, editing one title leaves the other title alone because each editor mounts its own provider.</p>
         <CodeBlock lang="tsx" label="app/issues/page.tsx" code={nextTwoEditors} />
+      </>),
+      section("optimistic-saves", "Save from a client editor", <>
+        <p>Save the <Link href="/docs/react/#optimistic-saves">optimistic editor from the React guide</Link> as <code>app/optimistic-editor.tsx</code> and add the page below. Open <code>/optimistic</code> to try both save outcomes.</p>
+        <CodeBlock lang="tsx" label="app/optimistic/page.tsx" code={nextOptimisticPage} />
+        <p>The Server Component supplies the initial title. The editor runs <code>runOptimistic</code> in a client event handler and settles the edit when the save completes.</p>
       </>),
     ],
   },
@@ -316,9 +351,10 @@ export const docPages = {
         <Link className="doc-action" href="/#design">Read the response order walkthrough</Link>
       </>),
       section("network", "Connect the save request", <>
-        <p>Call <code>rollback()</code> if the request fails and <code>confirm()</code> on success. Each method returns <code>true</code> on first settlement and <code>false</code> on subsequent calls.</p>
+        <p><code>runOptimistic(store, patchOrUpdater, operation)</code> applies the edit before it calls your operation. It confirms the edit and returns the operation's result on success. A rejected promise or thrown error rolls the edit back and rejects with the original error.</p>
+        <p>This helper is available in the repository build. To try it before the next npm release, <Link href="/docs/#install">build and install the package tarball</Link>.</p>
         <CodeBlock label="save-title.ts" code={saveTitle} />
-        <p>Pass your save function as <code>send</code>. It should reject on failure. If it uses <code>fetch</code>, check the response status and throw for unsuccessful responses.</p>
+        <p>Pass your save function as <code>send</code>. If it uses <code>fetch</code>, check <code>response.ok</code> and throw for unsuccessful responses. See the <Link href="/docs/react/#optimistic-saves">React editor</Link> and <Link href="/docs/nextjs/#optimistic-saves">Next.js page</Link> for examples.</p>
       </>),
       section("conflicts", "Choose the right field boundaries", <>
         <p>Conflict resolution follows client write order per top-level field. If the newest write fails, the store falls back to an earlier pending or confirmed value. Ordinary commits supersede pending writes to the fields they touch.</p>
@@ -327,6 +363,7 @@ export const docPages = {
       section("settlement", "Read the result after settlement", <>
         <p>If the newer save fails while the earlier one is pending, the earlier value becomes visible again. It remains tentative until its own request succeeds. When both saves fail, the store falls back to the last confirmed value.</p>
         <p>Use <code>getSnapshot()</code> to render the value the user should see and <code>getConfirmedSnapshot()</code> when only settled writes should be used.</p>
+        <p>Use <code>beginOptimistic</code> when your app needs to decide when a save is settled. Its <code>confirm()</code> and <code>rollback()</code> methods return <code>true</code> on first settlement and <code>false</code> on subsequent calls.</p>
         <CodeBlock label="settle-an-edit.ts" code={settleEdit} />
       </>),
     ],
@@ -368,11 +405,14 @@ export const docPages = {
           <dt><code>subscribe(listener)</code></dt><dd>Observe visible snapshot changes. The listener receives <code>(next, previous)</code>. Returns an unsubscribe function.</dd>
           <dt><code>subscribeConfirmed(listener)</code></dt><dd>Observe confirmed snapshot changes with the same listener arguments and cleanup function.</dd>
           <dt><code>subscribeSelector(selector, listener, isEqual?)</code></dt><dd>Observe changes to a selected value and return an unsubscribe function. Equality defaults to <code>Object.is</code>.</dd>
+          <dt><code>subscribeField(key, listener)</code></dt><dd>Observe visible changes to one top-level field and return an unsubscribe function. Available on <code>FieldStore</code>, the type returned by <code>createStore</code>.</dd>
         </dl>
-        <p>See examples for <Link href="/docs/store/#snapshots">reading snapshots</Link>, <Link href="/docs/store/#commits">both commit forms</Link>, and <Link href="/docs/store/#subscriptions">all three subscriptions</Link>.</p>
+        <p>See examples for <Link href="/docs/store/#snapshots">reading snapshots</Link>, <Link href="/docs/store/#commits">both commit forms</Link>, and <Link href="/docs/store/#subscriptions">snapshot and selector subscriptions</Link>.</p>
+        <p>See the <Link href="/docs/store/#field-subscriptions">direct field subscription example</Link> for the repository build.</p>
       </>),
       section("optimistic-api", "Optimistic edits", <>
         <dl>
+          <dt><code>runOptimistic(store, patchOrUpdater, operation)</code></dt><dd>Apply the patch immediately, confirm on success, and return the awaited operation result. Rolls back and rejects with the original error on failure. Available in the repository build.</dd>
           <dt><code>beginOptimistic(patchOrUpdater)</code></dt><dd>Apply a tentative patch and return its <code>OptimisticEdit</code> handle.</dd>
           <dt><code>edit.confirm()</code></dt><dd>Confirm the write wherever it still applies. Returns <code>true</code> on the first settlement and <code>false</code> if the handle was already settled.</dd>
           <dt><code>edit.rollback()</code></dt><dd>Remove the write from the pending state and reveal the surviving value. Returns the same settlement status as <code>confirm()</code>.</dd>
@@ -383,11 +423,12 @@ export const docPages = {
       section("react-api", "React entry point", <>
         <p>Import these helpers from <code>react-statelane/react</code>. Wrap interactive Next.js entries in a client boundary.</p>
         <dl>
-          <dt><code>createStoreContext&lt;State&gt;()</code></dt><dd>Returns <code>Provider</code>, <code>useStore</code>, and <code>useSelector</code> bound to one context.</dd>
+          <dt><code>createStoreContext&lt;State&gt;()</code></dt><dd>Returns <code>Provider</code>, <code>useStore</code>, <code>useSelector</code>, and <code>useField</code> bound to one context.</dd>
           <dt><code>Provider</code></dt><dd>Takes <code>initialState</code> and <code>children</code>. It reads the seed on mount.</dd>
           <dt><code>useStore()</code></dt><dd>Returns the scoped store. Use it inside the corresponding provider.</dd>
           <dt><code>useSelector(selector, isEqual?)</code></dt><dd>Returns the selected value from the scoped store and subscribes the component to changes in that value.</dd>
           <dt><code>useStoreSelector(store, selector, isEqual?)</code></dt><dd>Read a selection from an existing store with hydration support and optional equality.</dd>
+          <dt><code>useField(key)</code> and <code>useStoreField(store, key)</code></dt><dd>Read and subscribe to a single top-level field with hydration support. See the <Link href="/docs/react/#react-fields">React field example</Link>.</dd>
           <dt><code>useStorePersistence(store, options)</code></dt><dd>Attach persistence after hydration and clean up on unmount. Returns <code>void</code>.</dd>
         </dl>
         <p>See examples for a <Link href="/docs/react/#provider">scoped provider</Link>, a <Link href="/docs/react/#equality">selector with custom equality</Link>, an <Link href="/docs/react/#existing-store">existing store</Link>, and <Link href="/docs/persistence/#attach">React persistence</Link>.</p>
@@ -405,7 +446,7 @@ export const docPages = {
       </>),
       section("types", "Public TypeScript types", <>
         <dl>
-          <dt><code>Store</code>, <code>StoreOptions</code></dt><dd>The store interface and optional settings for creating one.</dd>
+          <dt><code>Store</code>, <code>FieldStore</code>, <code>StoreOptions</code></dt><dd>The base store interface, the store returned by <code>createStore</code> with direct field subscriptions, and optional settings for creating one.</dd>
           <dt><code>Snapshot</code>, <code>StatePatch</code></dt><dd>A deeply readonly snapshot and a typed, partial replacement of top-level fields.</dd>
           <dt><code>Selector</code>, <code>Equality</code></dt><dd>A function to pick a value and a function to compare two selections.</dd>
           <dt><code>OptimisticEdit</code></dt><dd>The handle for confirming or rolling back one pending edit.</dd>

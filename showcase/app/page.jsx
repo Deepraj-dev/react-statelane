@@ -25,10 +25,10 @@ const features = [
     description: "Two editors can share the same components while keeping independent state, subscriptions, and pending saves.",
   },
   {
-    title: "Render what changed",
-    href: "/docs/react/",
+    title: "Subscribe to one field",
+    href: "/docs/store/#field-subscriptions",
     icon: Zap,
-    description: "Read a selection from the store. In the Next.js example, renaming an issue added one title render and zero status renders.",
+    description: "Subscribe directly to a field so an update skips unrelated selectors. The Next.js example renders the changed title once and leaves the status alone.",
   },
   {
     title: "Hydrate from server data",
