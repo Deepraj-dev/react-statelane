@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, useSyncExt
 import type { ReactNode } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector.js";
 import { createStore } from "./index.js";
-import type { Equality, FieldStore, Selector, Snapshot, Store } from "./index.js";
+import type { Equality, FieldStore, Selector, Snapshot, StatelaneStore, Store } from "./index.js";
 import { persistStore } from "./persistence.js";
 import type { PersistOptions } from "./persistence.js";
 import { readOwnField } from "./state.js";
@@ -43,14 +43,14 @@ export function useStoreField<State extends object, Key extends Extract<keyof Sn
 }
 
 export function createStoreContext<State extends object>() {
-  const StoreContext = createContext<FieldStore<State> | null>(null);
+  const StoreContext = createContext<StatelaneStore<State> | null>(null);
 
   function Provider({ initialState, children }: { initialState: State; children: ReactNode }) {
     const [store] = useState(() => createStore(initialState));
     return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
   }
 
-  function useStore(): FieldStore<State> {
+  function useStore(): StatelaneStore<State> {
     const store = useContext(StoreContext);
     if (!store) throw new Error("React Statelane hooks must be used inside their store Provider");
     return store;

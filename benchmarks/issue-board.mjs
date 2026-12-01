@@ -31,7 +31,7 @@ const workloads = [
   },
 ];
 
-function measureMode(size, workload, useFields) {
+function measureMode(size, workload, useFields, batched = false) {
   const keys = Array.from({ length: size }, (_, index) => `issue-${index}`);
   const store = createStore(Object.fromEntries(keys.map((key) => [
     key, { title: `Draft ${key}`, status: "open" },
@@ -54,7 +54,8 @@ function measureMode(size, workload, useFields) {
   function run(revision) {
     const key = keys[revision % size];
     const next = { title: `Renamed ${revision}`, status: "open" };
-    workload.run(store, key, next, revision);
+    if (batched) store.batch(() => workload.run(store, key, next, revision));
+    else workload.run(store, key, next, revision);
   }
 
   for (let revision = 0; revision < warmup; revision += 1) run(revision);
@@ -67,8 +68,9 @@ function measureMode(size, workload, useFields) {
     run(revision);
     times.push((performance.now() - start) * 1000);
   }
-  strictEqual(notifications, samples * workload.notifications);
-  strictEqual(selectors, useFields ? 0 : samples * workload.notifications * size);
+  const expected = batched ? 1 : workload.notifications;
+  strictEqual(notifications, samples * expected);
+  strictEqual(selectors, useFields ? 0 : samples * expected * size);
   const last = warmup + samples - 1;
   strictEqual(store.getConfirmedSnapshot()[keys[last % size]].title, `Renamed ${last}`);
   times.sort((a, b) => a - b);
@@ -81,6 +83,15 @@ function measureMode(size, workload, useFields) {
   };
 }
 
+const burst = {
+  notifications: 3,
+  run(store, key, next) {
+    store.commit({ [key]: { ...next, title: next.title + " first" } });
+    store.commit({ [key]: { ...next, title: next.title + " second" } });
+    store.commit({ [key]: next });
+  },
+};
+const issues = sizes.at(-1);
 const results = {
   date: new Date().toISOString().slice(0, 10),
   environment: { node: process.version, platform: platform(), arch: arch(), cpu: cpus()[0]?.model },
@@ -93,6 +104,11 @@ const results = {
     const [selector, field] = modes[0] ? measurements.reverse() : measurements;
     return { workload: workload.id, label: workload.label, issues, selector, field };
   })),
+  batching: {
+    issues,
+    separate: measureMode(issues, burst, false),
+    batched: measureMode(issues, burst, false, true),
+  },
 };
 
 console.log(`Node ${results.environment.node} on ${results.environment.cpu} (${results.environment.platform}/${results.environment.arch})`);
@@ -104,6 +120,11 @@ console.table(results.cases.map(({ label, issues, selector, field }) => ({
   "median µs (general / field)": `${selector.medianUs.toFixed(1)} / ${field.medianUs.toFixed(1)}`,
   "p95 µs (general / field)": `${selector.p95Us.toFixed(1)} / ${field.p95Us.toFixed(1)}`,
 })));
+console.log(`Three writes to one issue on a ${issues}-issue board`);
+console.table({
+  separate: results.batching.separate,
+  batched: results.batching.batched,
+});
 
 if (process.argv.includes("--write")) {
   await writeFile(resultPath, JSON.stringify(results, null, 2) + "\n");

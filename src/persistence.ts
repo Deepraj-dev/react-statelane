@@ -1,5 +1,5 @@
 import type { Snapshot, StatePatch, Store } from "./index.js";
-import { stateEntries } from "./state.js";
+import { createStateCopier, readOwnField, stateEntries } from "./state.js";
 
 export interface StateStorage {
   getItem(key: string): string | null;
@@ -15,6 +15,8 @@ export interface PersistOptions<State extends object, Key extends Extract<keyof 
   storage: () => StateStorage;
   parse: (data: unknown) => StatePatch<Pick<State, NoInfer<Key>>>;
   migrate?: (data: unknown, fromVersion: number) => unknown;
+  /** Listen for matching storage events from other tabs when using browser storage. */
+  syncTabs?: boolean;
   onError?: (error: unknown, phase: PersistPhase) => void;
 }
 
@@ -34,7 +36,7 @@ export function persistStore<State extends object, Key extends Extract<keyof Sta
   store: Store<State>,
   options: PersistOptions<State, Key>,
 ): () => void {
-  const { key, version, parse, migrate, onError } = options;
+  const { key, version, parse, migrate, onError, syncTabs } = options;
   if (!isVersion(version)) throw new TypeError("Persistence version must be a nonnegative safe integer");
   const keys = new Set<string>(options.keys);
   const stop = () => {};
@@ -49,20 +51,22 @@ export function persistStore<State extends object, Key extends Extract<keyof Sta
     return stop;
   }
 
+  function parseFields(saved: ReturnType<typeof readEnvelope>) {
+    if (saved.version < version && !migrate) throw new Error("No migration exists for the persisted state version");
+    const data = saved.version < version ? migrate!(saved.state, saved.version) : saved.state;
+    return stateEntries(parse(data)).filter(([field]) => keys.has(field));
+  }
+
+  const newerVersion = () => new Error("Persisted state was written by a newer version");
   let migrated = false;
   if (raw !== null) {
     try {
       const saved = readEnvelope(raw);
       if (saved.version > version) {
-        onError?.(new Error("Persisted state was written by a newer version"), "restore");
+        onError?.(newerVersion(), "restore");
         return stop;
       }
-      let data = saved.state;
-      if (saved.version < version) {
-        if (!migrate) throw new Error("No migration exists for the persisted state version");
-        data = migrate(data, saved.version);
-      }
-      const fields = stateEntries(parse(data)).filter(([field]) => keys.has(field));
+      const fields = parseFields(saved);
       store.commit(Object.fromEntries(fields) as StatePatch<State>);
       migrated = saved.version < version;
     } catch (error) {
@@ -70,26 +74,79 @@ export function persistStore<State extends object, Key extends Extract<keyof Sta
     }
   }
 
-  function serialize(snapshot: Snapshot<State>): string {
-    const values = snapshot as Record<string, unknown>;
+  function serialize(values: object): string {
     const fields = [...keys].filter((field) => Object.hasOwn(values, field));
-    const state = Object.fromEntries(fields.map((field) => [field, values[field]]));
+    const state = Object.fromEntries(fields.map((field) => [field, (values as Record<string, unknown>)[field]]));
     return JSON.stringify({ version, state });
   }
 
   let lastSaved = migrated ? raw : serialize(store.getConfirmedSnapshot());
+  let observedRaw = raw;
+  const browser = syncTabs && typeof window !== "undefined" ? window : undefined;
+  const validateFields = browser ? createStateCopier() : undefined;
+
+  function isUnwritable(raw: string | null): boolean {
+    if (raw === null) return false;
+    try {
+      return readEnvelope(raw).version > version;
+    } catch {
+      // A later valid local update can replace a malformed envelope.
+      return false;
+    }
+  }
+
   function save(snapshot: Snapshot<State>): void {
     try {
       const encoded = serialize(snapshot);
       if (encoded === lastSaved) return;
+      if (browser && isUnwritable(storage.getItem(key))) return;
       storage.setItem(key, encoded);
       lastSaved = encoded;
+      observedRaw = encoded;
     } catch (error) {
       onError?.(error, "write");
     }
   }
 
+  function restoreFromTab(event: StorageEvent): void {
+    if (event.storageArea !== storage || (event.key !== key && event.key !== null)) return;
+    let currentRaw: string | null;
+    try {
+      // The queued event may describe a value another tab already replaced.
+      currentRaw = storage.getItem(key);
+    } catch (error) {
+      onError?.(error, "read");
+      return;
+    }
+    if (currentRaw === observedRaw) return;
+    observedRaw = currentRaw;
+    const current = store.getConfirmedSnapshot() as Record<string, unknown>;
+    if (currentRaw === null) {
+      lastSaved = serialize(current);
+      return;
+    }
+    const previousSaved = lastSaved;
+    try {
+      const saved = readEnvelope(currentRaw);
+      if (saved.version > version) throw newerVersion();
+      const fields = validateFields!(Object.fromEntries(parseFields(saved))).filter(([field, value]) =>
+        JSON.stringify(value) !== JSON.stringify(readOwnField(current, field)));
+      const patch = Object.fromEntries(fields);
+      // Set the expected baseline before subscribers run, so an echo is skipped and a
+      // reentrant local update still gets persisted.
+      lastSaved = serialize({ ...current, ...patch });
+      if (fields.length > 0) store.commit(patch as StatePatch<State>);
+    } catch (error) {
+      lastSaved = previousSaved;
+      onError?.(error, "restore");
+    }
+  }
+
   const unsubscribe = store.subscribeConfirmed(save);
+  browser?.addEventListener("storage", restoreFromTab);
   if (migrated) save(store.getConfirmedSnapshot());
-  return unsubscribe;
+  return () => {
+    unsubscribe();
+    browser?.removeEventListener("storage", restoreFromTab);
+  };
 }

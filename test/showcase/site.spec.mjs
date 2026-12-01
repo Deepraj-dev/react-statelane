@@ -76,8 +76,13 @@ test("the interactive example shows what survives and resets pending saves", asy
   await expect(timeline.getByRole("listitem")).toHaveCount(5);
   await expect(timeline.getByRole("listitem").last()).toHaveText(/Save A rejected.*Visible Shipped.*Confirmed Shipped/);
   await expect(demo.getByRole("status")).toContainText("Save A rejected");
+  await demo.getByText("Inspect store events", { exact: true }).click();
+  const trace = demo.getByRole("list", { name: "Optimistic store events" });
+  await expect(trace.getByRole("listitem")).toHaveCount(4);
+  await expect(trace.getByRole("listitem").last()).toContainText("No active fields");
 
   await reset.click();
+  await expect(trace).toHaveCount(0);
   await saveA.getByRole("button", { name: "Start" }).click();
   await saveB.getByRole("button", { name: "Start" }).click();
   await saveB.getByRole("button", { name: "Reject" }).click();
@@ -91,6 +96,18 @@ test("the interactive example shows what survives and resets pending saves", asy
   await saveA.getByRole("button", { name: "Start" }).click();
   await saveA.getByRole("button", { name: "Reject" }).click();
   await expect(visible).toHaveText("Draft");
+});
+
+test("the cross-tab preference preview syncs independently of the website theme", async ({ context, page }) => {
+  const other = await context.newPage();
+  await Promise.all([page.goto("/docs/persistence/#sync-tabs"), other.goto("/docs/persistence/#sync-tabs")]);
+  const first = page.getByRole("checkbox", { name: "Use compact layout" });
+  const second = other.getByRole("checkbox", { name: "Use compact layout" });
+  await first.check();
+  await expect(second).toBeChecked();
+  await second.uncheck();
+  await expect(first).not.toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("docs installation tabs work with a keyboard and copy commands", async ({ page, context }) => {
@@ -131,7 +148,7 @@ test("the API reference links to examples for each public entry point", async ({
   const reference = page.getByRole("main");
   for (const api of [
     "createStore<State>", "getInitialSnapshot()", "getSnapshot()", "getConfirmedSnapshot()",
-    "commit(", "subscribe(", "subscribeConfirmed(", "subscribeSelector(", "subscribeField(", "beginOptimistic(", "runOptimistic(",
+    "commit(", "batch(", "subscribe(", "subscribeConfirmed(", "subscribeSelector(", "subscribeField(", "subscribeOptimistic(", "beginOptimistic(", "runOptimistic(", "syncTabs",
     "edit.confirm()", "edit.rollback()", "createStoreContext<State>", "Provider",
     "useStore()", "useSelector(", "useStoreSelector(", "useField(", "useStoreField(", "useStorePersistence(", "persistStore(",
     "StateStorage", "PersistOptions", "PersistPhase",
@@ -161,7 +178,7 @@ test("the benchmark links to React and Next.js examples and fits on a narrow pho
   await expect(overview).toContainText("Both approaches notify only the changed row.");
   await expect(overview).toContainText("1,000 selector calls");
   await expect(overview).toContainText("0 selector calls");
-  await expect(overview).toContainText("24.5 µs");
+  await expect(overview).toContainText(/\d+(\.\d+)? µs typical store update/);
   const rename = page.getByRole("region", { name: "Rename one issue" });
   const overlap = page.getByRole("region", { name: "Settle two overlapping saves" });
   await expect(rename).toBeHidden();
@@ -170,6 +187,9 @@ test("the benchmark links to React and Next.js examples and fits on a narrow pho
   await expect(overlap.getByRole("article")).toHaveCount(3);
   await expect(rename.getByRole("article").last()).toContainText("1 listener notification per operation in both modes.");
   await expect(overlap.getByRole("article").last()).toContainText("2,000");
+  const batch = page.getByRole("region", { name: "Batch three writes to one issue" });
+  await expect(batch.getByRole("article").first()).toContainText("3,000");
+  await expect(batch.getByRole("article").last()).toContainText("1,000");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.getByRole("link", { name: "React examples" }).click();
   await expect(page.getByRole("region", { name: "App.tsx · Field subscriptions" })).toContainText("useStoreField");
@@ -197,7 +217,7 @@ test("the benchmark source link opens the exact script and lets readers copy it"
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source);
   await page.getByRole("link", { name: "Back to benchmarks" }).click();
   await expect(page.getByRole("heading", { name: "Performance benchmarks" })).toBeInViewport();
-  const comparison = page.locator(".benchmark-comparison");
+  const comparison = page.getByRole("region", { name: "One title change on a 1,000-issue board" }).locator(".benchmark-comparison");
   await expect(comparison).toHaveCSS("display", "grid");
   const desktopCards = comparison.getByRole("article");
   const [firstCard, secondCard] = await Promise.all([desktopCards.first().boundingBox(), desktopCards.last().boundingBox()]);
@@ -219,7 +239,7 @@ test("the optimistic guide links to the TypeScript, React, and Next.js save exam
 });
 
 test("all guides load directly and desktop docs link to page sections", async ({ request, page }) => {
-  const urls = ["store", "react", "nextjs", "optimistic-updates", "persistence", "api"];
+  const urls = ["store", "react", "nextjs", "optimistic-updates", "persistence", "api", "changelog"];
   for (const slug of urls) {
     const response = await request.get(`/docs/${slug}/`);
     expect(response.status()).toBe(200);
@@ -232,6 +252,21 @@ test("all guides load directly and desktop docs link to page sections", async ({
   await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Persistence options" }).click();
   await expect(page).toHaveURL(/\/docs\/api\/#persistence-api$/);
   await expect(page.getByRole("heading", { name: "Persistence options" })).toBeInViewport();
+});
+
+test("the Docs quickstart links to release notes rendered from the changelog", async ({ page }) => {
+  await page.goto("/docs/");
+  await page.getByRole("main").getByRole("link", { name: "changelog", exact: true }).click();
+  await expect(page).toHaveURL(/\/docs\/changelog\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Changelog" })).toBeVisible();
+
+  const markdown = await readFile(new URL("../../CHANGELOG.md", import.meta.url), "utf8");
+  const releases = Array.from(markdown.matchAll(/^## (.+)$/gm), ([, title]) => title);
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(releases);
+  for (const [, label, url] of markdown.matchAll(/\[([^\]]+)\]\((https:\/\/[^)]+)\)/g)) {
+    await expect(page.getByRole("main").getByRole("link", { name: label, exact: true })
+      .and(page.locator(`a[href="${url}"]`))).toBeVisible();
+  }
 });
 
 for (const viewport of [{ width: 1440, height: 760 }, { width: 375, height: 812 }]) {

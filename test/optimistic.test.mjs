@@ -40,6 +40,39 @@ test("overlapping edits match client write order across 48 response scenarios", 
   }
 });
 
+test("all 48 batched response scenarios keep the correct final snapshot and inspect every edit", () => {
+  const initial = { title: "Draft", status: "open" };
+  const patches = [{ title: "Ready" }, { title: "Shipped", status: "review" }, { status: "done" }];
+  for (const order of responseOrders) {
+    for (let outcome = 0; outcome < 8; outcome += 1) {
+      const store = createStore(initial);
+      const events = [];
+      const visible = [];
+      const confirmed = [];
+      store.subscribe((snapshot) => visible.push(snapshot));
+      store.subscribeConfirmed((snapshot) => confirmed.push(snapshot));
+      store.subscribeOptimistic(({ id, type }) => events.push([id, type]));
+      const succeeds = (index) => Boolean(outcome & (1 << index));
+      store.batch(() => {
+        const edits = patches.map((patch) => store.beginOptimistic(patch));
+        for (const index of order) {
+          if (succeeds(index)) edits[index].confirm();
+          else edits[index].rollback();
+        }
+      });
+      const expected = Object.assign({}, initial, ...patches.filter((_, index) => succeeds(index)));
+      deepStrictEqual(store.getSnapshot(), expected);
+      deepStrictEqual(store.getConfirmedSnapshot(), expected);
+      deepStrictEqual(visible, outcome ? [expected] : []);
+      deepStrictEqual(confirmed, outcome ? [expected] : []);
+      deepStrictEqual(events, [
+        [1, "started"], [2, "started"], [3, "started"],
+        ...order.map((index) => [index + 1, succeeds(index) ? "confirmed" : "rolled-back"]),
+      ]);
+    }
+  }
+});
+
 test("begin and rollback publish one snapshot each across multiple fields", () => {
   const store = createStore({ title: "Draft", status: "open", settings: { theme: "dark" } });
   const initial = store.getSnapshot();
@@ -179,4 +212,44 @@ test("runOptimistic settles out-of-order requests independently and preserves ne
   await firstFailure;
   equal(store.getSnapshot().title, "Shipped");
   equal(store.getConfirmedSnapshot().title, "Shipped");
+});
+
+test("the optimistic inspector reports immutable lifecycle events in batch order", () => {
+  const store = createStore({ title: "Draft", status: "open" });
+  const events = [];
+  const stop = store.subscribeOptimistic((event) => events.push(event));
+  store.batch(() => {
+    const first = store.beginOptimistic({ title: "Ready", status: "review" });
+    const second = store.beginOptimistic({ title: "Shipped" });
+    second.confirm();
+    first.rollback();
+    first.rollback();
+    equal(events.length, 0);
+  });
+  deepStrictEqual(events.map(({ id, type, fields, activeFields }) => [id, type, fields, activeFields]), [
+    [1, "started", ["title", "status"], ["title", "status"]],
+    [2, "started", ["title"], ["title"]],
+    [2, "confirmed", ["title"], ["title"]],
+    [1, "rolled-back", ["title", "status"], ["status"]],
+  ]);
+  equal(Object.isFrozen(events[0]), true);
+  equal(Object.isFrozen(events[0].fields), true);
+  equal(Object.isFrozen(events[0].activeFields), true);
+  stop();
+  throws(() => store.beginOptimistic({ title: undefined }), TypeError);
+  store.beginOptimistic({ title: "Other" }).rollback();
+  equal(events.length, 4);
+});
+
+test("optimistic inspector failures are isolated from store subscribers and later events", async () => {
+  const errors = [];
+  const store = createStore({ title: "Draft" }, { onSubscriberError: (error) => errors.push(error.message) });
+  const seen = [];
+  store.subscribeOptimistic(() => { throw new Error("inspector failed"); });
+  store.subscribeOptimistic(({ type }) => seen.push(type));
+  store.subscribeField("title", (title) => seen.push(title));
+  store.beginOptimistic({ title: "Ready" }).rollback();
+  deepStrictEqual(seen, ["started", "Ready", "rolled-back", "Draft"]);
+  await null;
+  deepStrictEqual(errors, ["inspector failed", "inspector failed"]);
 });

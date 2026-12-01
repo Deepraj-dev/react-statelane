@@ -8,6 +8,7 @@ const preferenceStorage = {
   key: "react-statelane:issue-editor-preferences",
   keys: ["showSaveHelp"],
   version: 2,
+  syncTabs: true,
   storage: () => window.localStorage,
   parse(data) {
     if (typeof data?.showSaveHelp !== "boolean") throw new Error("Invalid save help preference");
@@ -44,6 +45,11 @@ function IssueStatus() {
 
 function IssueActions() {
   const store = issue.useStore();
+  function appendThreeTitles() {
+    for (const suffix of [" A", " B", " C"]) {
+      store.commit(({ title }) => ({ title: title + suffix }));
+    }
+  }
   return (
     <>
       <button onClick={() => store.commit(({ title }) => ({ title: title + " updated" }))}>
@@ -54,6 +60,8 @@ function IssueActions() {
       }))}>
         Toggle status
       </button>
+      <button onClick={appendThreeTitles}>Apply three separate writes</button>
+      <button onClick={() => store.batch(appendThreeTitles)}>Apply three batched writes</button>
     </>
   );
 }

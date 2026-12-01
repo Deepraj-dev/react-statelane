@@ -69,6 +69,31 @@ function RenameOverview({ result }) {
   );
 }
 
+function BatchResults({ result }) {
+  const { issues, separate, batched } = result;
+  const scale = Math.max(separate.medianUs, batched.medianUs);
+  return (
+    <section className="benchmark-workload" aria-labelledby="batch-results">
+      <h2 id="batch-results">Batch three writes to one issue</h2>
+      <p>Three title changes arrive together on a {count.format(issues)}-issue board. Both runs use general selectors. With batching, listeners receive the final title once.</p>
+      <div className="benchmark-comparison">
+        <article className="benchmark-case">
+          <h3>Separate writes</h3>
+          <p>{separate.notifications} listener notifications</p>
+          <Measurements name="Without batching" sample={separate} scale={scale} />
+        </article>
+        <article className="benchmark-case benchmark-direct">
+          <h3>Batched writes</h3>
+          <p>{batched.notifications} listener notification</p>
+          <Measurements name="With batching" sample={batched} scale={scale} indexed />
+        </article>
+      </div>
+      <p>In the separate Next.js browser test, both buttons produced one title render per click. The measured reduction here is in store notifications and selector calls.</p>
+      <Link className="reference-link" href="/docs/store/#batches">See the batching example</Link>
+    </section>
+  );
+}
+
 export default function Benchmarks() {
   const { date, environment, warmup, samples } = results;
   return (
@@ -100,6 +125,7 @@ export default function Benchmarks() {
             );
           })}
         </details>
+        <BatchResults result={results.batching} />
         <section className="benchmark-notes" aria-labelledby="benchmark-methodology">
           <h2 id="benchmark-methodology">How the benchmark works</h2>
           <p>Each issue is stored as a top-level field. The script runs the same changes with <code>subscribeSelector</code> and <code>subscribeField</code>. It runs {count.format(warmup)} warm-up operations first, then times {count.format(samples)} more for each result.</p>

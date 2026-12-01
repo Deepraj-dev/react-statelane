@@ -1,12 +1,12 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createStoreContext } from "react-statelane/react";
 
 const demo = createStoreContext();
 const initialTitle = "Draft";
-const initialState = { title: initialTitle, a: "idle", b: "idle", events: [] };
+const initialState = { title: initialTitle, a: "idle", b: "idle", events: [], trace: [] };
 const requests = [
   { key: "a", name: "Save A", title: "Ready" },
   { key: "b", name: "Save B", title: "Shipped" },
@@ -26,6 +26,10 @@ function SaveWalkthrough() {
   const store = demo.useStore();
   const snapshot = demo.useSelector(selectSnapshot);
   const edits = useRef({});
+  const resetting = useRef(false);
+  useEffect(() => store.subscribeOptimistic((event) => {
+    if (!resetting.current) store.commit(({ trace }) => ({ trace: [...trace, event] }));
+  }), [store]);
   const lastEvent = snapshot.events.at(-1);
   const confirmedTitle = lastEvent?.confirmed ?? initialTitle;
 
@@ -42,25 +46,36 @@ function SaveWalkthrough() {
     const current = store.getSnapshot();
     if (current[request.key] !== "idle" || (request.key === "b" && current.a === "idle")) return;
 
-    edits.current[request.key] = store.beginOptimistic({ title: request.title });
-    record(request, "pending", `${request.name} started`);
+    store.batch(() => {
+      edits.current[request.key] = store.beginOptimistic({ title: request.title });
+      record(request, "pending", `${request.name} started`);
+    });
   }
 
   function settle(request, shouldConfirm) {
     const edit = edits.current[request.key];
     if (!edit) return;
 
-    if (shouldConfirm) edit.confirm();
-    else edit.rollback();
-    delete edits.current[request.key];
-    const status = shouldConfirm ? "confirmed" : "rejected";
-    record(request, status, `${request.name} ${status}`);
+    store.batch(() => {
+      if (shouldConfirm) edit.confirm();
+      else edit.rollback();
+      delete edits.current[request.key];
+      const status = shouldConfirm ? "confirmed" : "rejected";
+      record(request, status, `${request.name} ${status}`);
+    });
   }
 
   function reset() {
-    for (const edit of Object.values(edits.current)) edit.rollback();
-    edits.current = {};
-    store.commit(initialState);
+    resetting.current = true;
+    try {
+      store.batch(() => {
+        for (const edit of Object.values(edits.current)) edit.rollback();
+        edits.current = {};
+        store.commit(initialState);
+      });
+    } finally {
+      resetting.current = false;
+    }
   }
 
   return (
@@ -105,6 +120,19 @@ function SaveWalkthrough() {
           ))}
         </ol>
       </div>
+      <details className="save-inspector">
+        <summary>Inspect store events</summary>
+        {snapshot.trace.length ? (
+          <ol aria-label="Optimistic store events">
+            {snapshot.trace.map(({ id, type, fields, activeFields }) => (
+              <li key={`${id}-${type}`}>
+                <strong>Edit {id} {type === "rolled-back" ? "rolled back" : type}</strong>
+                <span>Fields {fields.join(", ")} · {activeFields.length ? `Active ${activeFields.join(", ")}` : "No active fields"}</span>
+              </li>
+            ))}
+          </ol>
+        ) : <p>Start a save to see its store events.</p>}
+      </details>
       <p className="visually-hidden" role="status">
         {lastEvent?.action ?? "Initial title"}. Visible title {snapshot.title}. Confirmed title {confirmedTitle}.
       </p>

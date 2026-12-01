@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "environment": {
     "node": "v24.21.0",
     "platform": "darwin",
@@ -16,14 +16,14 @@
       "selector": {
         "selectorCalls": 100,
         "notifications": 1,
-        "medianUs": 2.8750000000030695,
-        "p95Us": 3.916999999997728
+        "medianUs": 3.3750000000019043,
+        "p95Us": 4.291999999999518
       },
       "field": {
         "selectorCalls": 0,
         "notifications": 1,
-        "medianUs": 1.5000000000000568,
-        "p95Us": 2.1249999999994884
+        "medianUs": 1.4169999999964489,
+        "p95Us": 1.6660000000001673
       }
     },
     {
@@ -33,14 +33,14 @@
       "selector": {
         "selectorCalls": 500,
         "notifications": 1,
-        "medianUs": 12.249999999994543,
-        "p95Us": 14.832999999995877
+        "medianUs": 12.16699999999804,
+        "p95Us": 13.582999999997014
       },
       "field": {
         "selectorCalls": 0,
         "notifications": 1,
-        "medianUs": 2.2080000000030964,
-        "p95Us": 2.582999999994229
+        "medianUs": 2.1660000000025548,
+        "p95Us": 2.541999999998268
       }
     },
     {
@@ -50,14 +50,14 @@
       "selector": {
         "selectorCalls": 1000,
         "notifications": 1,
-        "medianUs": 24.45800000000986,
-        "p95Us": 32.00000000001069
+        "medianUs": 27.7499999999975,
+        "p95Us": 31.749999999988177
       },
       "field": {
         "selectorCalls": 0,
         "notifications": 1,
         "medianUs": 2.9580000000066775,
-        "p95Us": 3.9580000000114524
+        "p95Us": 4.041999999998325
       }
     },
     {
@@ -67,14 +67,14 @@
       "selector": {
         "selectorCalls": 200,
         "notifications": 2,
-        "medianUs": 6.2910000000044874,
-        "p95Us": 6.875000000007958
+        "medianUs": 6.37499999999136,
+        "p95Us": 6.916999999987183
       },
       "field": {
         "selectorCalls": 0,
         "notifications": 2,
-        "medianUs": 3.166999999990594,
-        "p95Us": 3.9160000000038053
+        "medianUs": 3.1659999999931188,
+        "p95Us": 3.6659999999812953
       }
     },
     {
@@ -84,14 +84,14 @@
       "selector": {
         "selectorCalls": 1000,
         "notifications": 2,
-        "medianUs": 32.417000000009466,
-        "p95Us": 35.790999999989026
+        "medianUs": 25.08299999999508,
+        "p95Us": 25.959000000000287
       },
       "field": {
         "selectorCalls": 0,
         "notifications": 2,
-        "medianUs": 4.874999999998408,
-        "p95Us": 5.415999999996757
+        "medianUs": 4.9999999999954525,
+        "p95Us": 5.499999999983629
       }
     },
     {
@@ -101,15 +101,30 @@
       "selector": {
         "selectorCalls": 2000,
         "notifications": 2,
-        "medianUs": 48.125000000027285,
-        "p95Us": 51.666000000011536
+        "medianUs": 50.66600000003518,
+        "p95Us": 58.66600000001654
       },
       "field": {
         "selectorCalls": 0,
         "notifications": 2,
-        "medianUs": 6.833000000028733,
-        "p95Us": 9.500000000002728
+        "medianUs": 6.792000000018561,
+        "p95Us": 9.87499999996544
       }
     }
-  ]
+  ],
+  "batching": {
+    "issues": 1000,
+    "separate": {
+      "selectorCalls": 3000,
+      "notifications": 3,
+      "medianUs": 75.83400000004303,
+      "p95Us": 85.87499999998727
+    },
+    "batched": {
+      "selectorCalls": 1000,
+      "notifications": 1,
+      "medianUs": 28.00000000002001,
+      "p95Us": 31.91700000002129
+    }
+  }
 }

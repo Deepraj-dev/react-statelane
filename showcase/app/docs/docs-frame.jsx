@@ -8,7 +8,7 @@ import { SectionLinks } from "./section-links.jsx";
 const groups = [
   { title: "Get started", slugs: ["quickstart", "store"] },
   { title: "Guides", slugs: ["react", "nextjs", "optimistic-updates", "persistence"] },
-  { title: "Reference", slugs: ["api"] },
+  { title: "Reference", slugs: ["api", "changelog"] },
 ];
 const slugs = groups.flatMap((group) => group.slugs);
 
@@ -35,8 +35,9 @@ function DocsLinks({ active }) {
   );
 }
 
-export function DocsFrame({ slug }) {
-  const { title, description, sections } = docPages[slug];
+export async function DocsFrame({ slug }) {
+  const { title, description, sections: pageSections } = docPages[slug];
+  const sections = typeof pageSections === "function" ? await pageSections() : pageSections;
   const sectionLinks = sections.map(({ id, title }) => ({ id, title }));
   const group = groups.find((entry) => entry.slugs.includes(slug));
   const position = slugs.indexOf(slug);

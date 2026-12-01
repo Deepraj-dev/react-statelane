@@ -1,6 +1,6 @@
 {
   "name": "react-statelane",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TypeScript state management for React and Next.js with order-safe optimistic updates and versioned persistence",
   "license": "MIT",
   "repository": {
@@ -32,7 +32,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=20"

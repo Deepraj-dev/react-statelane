@@ -1,5 +1,34 @@
 import { expect, test } from "@playwright/test";
 
+test("separate and batched writes each render the final title once in a React click", async ({ page }) => {
+  await page.goto("/");
+  const primary = page.getByRole("region", { name: "Primary issue" });
+  const title = primary.getByTestId("title");
+  await expect(title).toHaveAttribute("data-commits", "1");
+  await primary.getByRole("button", { name: "Apply three separate writes" }).click();
+  await expect(title).toHaveText("Draft A B C");
+  await expect(title).toHaveAttribute("data-commits", "2");
+  await primary.getByRole("button", { name: "Apply three batched writes" }).click();
+  await expect(title).toHaveText("Draft A B C A B C");
+  await expect(title).toHaveAttribute("data-commits", "3");
+  await expect(primary.getByTestId("status")).toHaveAttribute("data-commits", "1");
+});
+
+test("preferences sync across two hydrated Next.js tabs while issue titles stay independent", async ({ context, page }) => {
+  const other = await context.newPage();
+  await Promise.all([page.goto("/?issue=First+tab"), other.goto("/?issue=Second+tab")]);
+  const first = page.getByRole("checkbox", { name: "Show save instructions" });
+  const second = other.getByRole("checkbox", { name: "Show save instructions" });
+  await expect(first).toBeChecked();
+  await expect(second).toBeChecked();
+  await first.uncheck();
+  await expect(second).not.toBeChecked();
+  await second.check();
+  await expect(first).toBeChecked();
+  await expect(page.getByRole("region", { name: "Primary issue" }).getByTestId("title")).toHaveText("First tab");
+  await expect(other.getByRole("region", { name: "Primary issue" }).getByTestId("title")).toHaveText("Second tab");
+});
+
 test("server responses seed independent issue state", async ({ request }) => {
   const [first, second] = await Promise.all([
     request.get("/?issue=First+request"),

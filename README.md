@@ -2,6 +2,8 @@
 
 React Statelane is a typed state store for React and Next.js. Use it to share state between components, show edits before a server responds, and preserve newer edits when an older save fails.
 
+[Changelog](https://github.com/Deepraj-dev/react-statelane/blob/main/CHANGELOG.md)
+
 - **Targeted subscriptions** let components read just the state they render.
 - **Atomic commits** publish related changes together, such as an issue’s status and assignee.
 - **Scoped stores** keep independent editors and server requests isolated.
@@ -190,6 +192,31 @@ Call `useThemePersistence` with the store from your settings provider. A committ
 
 Use `persistStore(store, options)` outside React. It restores immediately and returns a cleanup function. Both APIs write confirmed values so a pending edit cannot reappear after a reload.
 
+### Sync preferences across tabs
+
+In 0.3.0+, set `syncTabs: true` on the options above to synchronize confirmed preferences using `window.localStorage`. Other tabs read the current storage value, validate it, and apply changed fields without writing the same value back. The latest valid stored envelope wins. A deleted envelope leaves current values in memory.
+
+## Batch updates and inspect saves
+
+React Statelane 0.3.0 adds `batch` and `subscribeOptimistic` to the store returned by `createStore` and to stores created by React providers.
+
+```ts
+import { createStore } from "react-statelane";
+
+const store = createStore({ unread: 0 });
+store.subscribeField("unread", (next) => console.log(next));
+
+store.batch(() => {
+  store.commit((state) => ({ unread: state.unread + 1 }));
+  store.commit((state) => ({ unread: state.unread + 2 }));
+});
+// Prints 3 once.
+```
+
+Each updater sees the previous write inside a batch. Nested batches share the outer notification boundary. Writes completed before an exception are published, and the original error propagates. Writes after an `await` run outside the batch.
+
+Call `store.subscribeOptimistic(listener)` to observe an edit’s ID, lifecycle, original fields, and fields still active at settlement. Events contain field names and lifecycle metadata. Call the returned function to detach the inspector.
+
 ## API reference
 
 | Core export or method | What it does |
@@ -199,12 +226,14 @@ Use `persistStore(store, options)` outside React. It restores immediately and re
 | `getInitialSnapshot()` | Reads the stable seed used during server rendering and hydration. |
 | `getConfirmedSnapshot()` | Reads the state after regular commits and confirmed optimistic edits. |
 | `commit(patchOrUpdater)` | Applies an atomic top-level patch. |
+| `batch(callback)` | Groups notifications from synchronous writes and returns the callback result. |
 | `beginOptimistic(patchOrUpdater)` | Applies a pending patch and returns an edit handle. |
 | `runOptimistic(store, patchOrUpdater, operation)` | Applies a pending patch and settles it when the operation succeeds or fails. Returns a promise for the operation's result. |
 | `edit.confirm()` and `edit.rollback()` | Settle the edit. Each returns `true` on first settlement and `false` on subsequent calls. |
 | `subscribe(listener)` and `subscribeConfirmed(listener)` | Listen for visible or confirmed changes. Each listener receives the next and previous values. |
 | `subscribeSelector(selector, listener, isEqual?)` | Listens for selected value changes. Equality defaults to `Object.is`. |
 | `subscribeField(key, listener)` | Listens for visible changes to one top-level field. |
+| `subscribeOptimistic(listener)` | Observes the start and settlement of each optimistic edit. |
 | `persistStore(store, options)` | Restores and persists selected fields using a synchronous storage adapter. |
 
 Subscription methods return an unsubscribe function.
@@ -219,7 +248,7 @@ Subscription methods return an unsubscribe function.
 | `useField(key)` and `useStoreField(store, key)` | Read and subscribe to one field in a scoped or existing store. |
 | `useStorePersistence(store, options)` | Restores persistence after hydration and detaches it on unmount. |
 
-Core types include `Store`, `FieldStore`, `StoreOptions`, `Snapshot`, `StatePatch`, `Selector`, `Equality`, `OptimisticEdit`, `PersistOptions`, `StateStorage`, and `PersistPhase`. `createStore` returns a `FieldStore`, which also implements the base `Store` interface.
+`createStore` returns a `StatelaneStore`, which extends `FieldStore` and `Store`. Inspector callbacks receive an `OptimisticEvent`. Other core types include `StoreOptions`, `Snapshot`, `StatePatch`, `Selector`, `Equality`, `OptimisticEdit`, `PersistOptions`, `StateStorage`, and `PersistPhase`.
 
 State accepts plain objects, dense arrays, strings, booleans, finite numbers, and `null`. Snapshots preserve unchanged references. If a selector creates a fresh object each time, pass a comparison function for the fields it returns.
 
@@ -228,7 +257,7 @@ State accepts plain objects, dense arrays, strings, booleans, finite numbers, an
 - Run `npm ci` and `npm run showcase:dev` in the repository. Open `/docs/` for the full guides and copyable examples. [Source repository](https://github.com/Deepraj-dev/react-statelane)
 - Run `npm run example:dev` to try the Next.js issue editor. It demonstrates overlapping saves, independent stores, and reloadable preferences. [Example source](https://github.com/Deepraj-dev/react-statelane/tree/main/examples/next-app)
 - Run `npm test` to verify the core and public types. The tests cover 48 response orders and outcomes for three overlapping edits. [Report an issue](https://github.com/Deepraj-dev/react-statelane/issues)
-- Run `npm run benchmark` to compare general selectors and field subscriptions across three issue board sizes. The website displays the recorded Node.js run and its methodology at `/benchmarks/`.
+- Run `npm run benchmark` to compare general selectors, field subscriptions, and batched writes. The website displays the recorded Node.js run and its methodology at `/benchmarks/`.
 
 ## License
 

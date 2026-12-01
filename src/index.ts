@@ -58,6 +58,20 @@ export interface FieldStore<State extends object> extends Store<State> {
   ): () => void;
 }
 
+export interface OptimisticEvent {
+  readonly id: number;
+  readonly type: "started" | "confirmed" | "rolled-back";
+  readonly fields: readonly string[];
+  /** Fields on which the edit still participated when this event occurred. */
+  readonly activeFields: readonly string[];
+}
+
+export interface StatelaneStore<State extends object> extends FieldStore<State> {
+  /** Group notifications for writes made during the synchronous part of the callback. */
+  batch<Result>(callback: () => Result): Result;
+  subscribeOptimistic(listener: (event: OptimisticEvent) => void): () => void;
+}
+
 /** Apply an optimistic edit and settle it when the operation completes. */
 export async function runOptimistic<State extends object, Result>(
   store: Store<State>,
@@ -79,14 +93,15 @@ export async function runOptimistic<State extends object, Result>(
 export function createStore<State extends object>(
   initialState: State,
   options: StoreOptions = {},
-): FieldStore<State> {
+): StatelaneStore<State> {
   type StateSnapshot = Snapshot<State>;
   type Subscription = { listener: Listener<StateSnapshot>; active: boolean };
+  type OptimisticSubscription = { listener: (event: OptimisticEvent) => void; active: boolean };
   type Notification = {
     current: StateSnapshot;
     previous: StateSnapshot;
     recipients: Subscription[];
-  };
+  } | { event: OptimisticEvent; recipients: OptimisticSubscription[] };
 
   const copyEntries = createStateCopier();
   const initial = Object.freeze(Object.fromEntries(copyEntries(initialState))) as StateSnapshot;
@@ -94,13 +109,16 @@ export function createStore<State extends object>(
   const subscriptions = new Set<Subscription>();
   const fieldSubscriptions = new Map<string, Set<Subscription>>();
   const confirmedSubscriptions = new Set<Subscription>();
+  const optimisticSubscriptions = new Set<OptimisticSubscription>();
   const notifications: Notification[] = [];
   let snapshot = initial;
   let confirmedSnapshot = initial;
   let preparing = false;
   let notifying = false;
+  let nextEditId = 0;
+  let batching: { visible: StateSnapshot; confirmed: StateSnapshot; fields: Map<string, true> } | undefined;
 
-  function subscribeTo(subscribers: Set<Subscription>, listener: Listener<StateSnapshot>): () => void {
+  function subscribeTo<Callback>(subscribers: Set<{ listener: Callback; active: boolean }>, listener: Callback): () => void {
     const subscription = { listener, active: true };
     subscribers.add(subscription);
     return () => {
@@ -138,13 +156,24 @@ export function createStore<State extends object>(
   }
 
   function publish(): void {
-    if (notifying) return;
+    if (notifying || batching) return;
 
     notifying = true;
     const errors: unknown[] = [];
     try {
       // A callback can commit another update. Deliver it after the current pass.
       for (const notification of notifications) {
+        if ("event" in notification) {
+          for (const subscription of notification.recipients) {
+            if (!subscription.active) continue;
+            try {
+              subscription.listener(notification.event);
+            } catch (error) {
+              errors.push(error);
+            }
+          }
+          continue;
+        }
         for (const subscription of notification.recipients) {
           if (!subscription.active) continue;
           try {
@@ -210,6 +239,22 @@ export function createStore<State extends object>(
       ? snapshot
       : updateSnapshot(previousConfirmed, confirmed);
 
+    if (batching) {
+      for (const [key] of visible) batching.fields.set(key, true);
+      if (confirmed !== visible) {
+        for (const [key] of confirmed) batching.fields.set(key, true);
+      }
+      return;
+    }
+    enqueueChanges(previous, previousConfirmed, visible);
+    if (notifications.length > 0) publish();
+  }
+
+  function enqueueChanges(
+    previous: StateSnapshot,
+    previousConfirmed: StateSnapshot,
+    visible: Iterable<readonly [string, unknown]>,
+  ): void {
     if (snapshot !== previous) {
       if (subscriptions.size > 0) {
         notifications.push({ current: snapshot, previous, recipients: [...subscriptions] });
@@ -232,7 +277,39 @@ export function createStore<State extends object>(
         recipients: [...confirmedSubscriptions],
       });
     }
-    if (notifications.length > 0) publish();
+  }
+
+  function batch<Result>(callback: () => Result): Result {
+    assertCanWrite();
+    if (batching) return callback();
+    const frame = { visible: snapshot, confirmed: confirmedSnapshot, fields: new Map<string, true>() };
+    batching = frame;
+    try {
+      return callback();
+    } finally {
+      batching = undefined;
+      const changed = (before: StateSnapshot, after: StateSnapshot) => {
+        if (before === after) return false;
+        for (const key of frame.fields.keys()) {
+          if (!Object.is(readField(before as Record<string, Data>, key), readField(after as Record<string, Data>, key))) {
+            return true;
+          }
+        }
+        return false;
+      };
+      if (!changed(frame.visible, snapshot)) snapshot = frame.visible;
+      if (!changed(frame.confirmed, confirmedSnapshot)) confirmedSnapshot = frame.confirmed;
+      enqueueChanges(frame.visible, frame.confirmed, frame.fields);
+      if (notifications.length > 0) publish();
+    }
+  }
+
+  function trace(id: number, type: OptimisticEvent["type"], fields: readonly string[], activeFields = fields): void {
+    if (optimisticSubscriptions.size === 0) return;
+    notifications.push({
+      event: Object.freeze({ id, type, fields: Object.freeze([...fields]), activeFields: Object.freeze([...activeFields]) }),
+      recipients: [...optimisticSubscriptions],
+    });
   }
 
   function commit(update: StateUpdate<State>): void {
@@ -245,12 +322,14 @@ export function createStore<State extends object>(
   function beginOptimistic(update: StateUpdate<State>): OptimisticEdit {
     const changes = prepareUpdate(update);
     const edit = Symbol();
+    const id = ++nextEditId;
     let openKeys: string[] | undefined = changes.map(([key]) => key);
     for (const [key, value] of changes) {
       const writes = pending.get(key);
       if (writes) writes.push({ edit, value });
       else pending.set(key, [{ edit, value }]);
     }
+    trace(id, "started", openKeys);
     applyChanges(changes);
 
     function settle(confirmed: boolean): boolean {
@@ -284,6 +363,9 @@ export function createStore<State extends object>(
           changes.push([key, fallback]);
         }
       }
+      if (optimisticSubscriptions.size > 0) {
+        trace(id, confirmed ? "confirmed" : "rolled-back", keys, changes.map(([key]) => key));
+      }
       applyChanges(changes, confirmedChanges);
       return true;
     }
@@ -299,7 +381,7 @@ export function createStore<State extends object>(
     listener: Listener<Selection>,
     isEqual: Equality<Selection> = Object.is,
   ): () => void {
-    let selection = selector(snapshot);
+    let selection = selector(batching?.visible ?? snapshot);
     return subscribe((current) => {
       const next = selector(current);
       if (isEqual(selection, next)) return;
@@ -313,11 +395,13 @@ export function createStore<State extends object>(
     getSnapshot: () => snapshot,
     getInitialSnapshot: () => initial,
     getConfirmedSnapshot: () => confirmedSnapshot,
+    batch,
     commit,
     beginOptimistic,
     subscribe,
     subscribeConfirmed,
     subscribeField,
+    subscribeOptimistic: (listener) => subscribeTo(optimisticSubscriptions, listener),
     subscribeSelector,
   };
 }

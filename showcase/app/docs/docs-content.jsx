@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { overlappingSaves } from "../examples.js";
+import { changelogSections } from "./changelog.jsx";
 import { CodeBlock } from "./code-block.jsx";
+import { CrossTabPreview } from "./cross-tab-preview.jsx";
 import { InstallTabs } from "./doc-controls.jsx";
 import {
   attachStorage, commitFields, existingReactStore, fieldSubscription, issueBoardClient, nextIssueBoardPage,
@@ -9,6 +11,35 @@ import {
 } from "./guide-examples.js";
 
 const section = (id, title, content) => ({ id, title, content });
+
+const batchedFeed = `"use client";
+
+import { createStoreContext } from "react-statelane/react";
+
+const feed = createStoreContext<{ unread: number }>();
+
+function UnreadCounter() {
+  const store = feed.useStore();
+  const unread = feed.useField("unread");
+
+  function receiveBurst() {
+    store.batch(() => {
+      for (const count of [1, 2, 1]) {
+        store.commit((state) => ({ unread: state.unread + count }));
+      }
+    });
+  }
+
+  return <button onClick={receiveBurst}>Unread: {unread}</button>;
+}
+
+export default function IssueFeed({ unread = 0 }: { unread?: number }) {
+  return (
+    <feed.Provider initialState={{ unread }}>
+      <UnreadCounter />
+    </feed.Provider>
+  );
+}`;
 
 const firstStore = `import { createStore } from "react-statelane";
 
@@ -235,6 +266,7 @@ export const docPages = {
       </>),
       section("next-steps", "Learn more", <>
         <p>See <Link href="/docs/react/">React bindings</Link> for providers and selector equality, <Link href="/docs/nextjs/">Next.js App Router</Link> for hydration, or <Link href="/docs/persistence/">persistence</Link> to keep selected values after a reload.</p>
+        <p>See what changed in each npm version in the <Link href="/docs/changelog/">changelog</Link>.</p>
       </>),
     ],
   },
@@ -256,6 +288,20 @@ export const docPages = {
         <p>Use <code>subscribe</code> for visible state, <code>subscribeConfirmed</code> for settled state, or <code>subscribeSelector</code> for one selected value. Each listener receives the new value first and the previous one second. Call the function returned by each subscription when you are done listening.</p>
         <CodeBlock label="subscribe-to-state.ts" code={subscriptions} />
         <p>Selector equality defaults to <code>Object.is</code>. A selector that creates a new object can use a comparison function to skip equivalent results.</p>
+      </>),
+      section("batches", "Batch a burst of updates", <>
+        <p>Use <code>store.batch()</code> (0.3.0+) when several synchronous writes arrive together. Each updater reads the previous write, and visible and confirmed subscribers receive the final snapshots for their channels.</p>
+        <CodeBlock label="batch-updates.ts" code={`import { createStore } from "react-statelane";
+const store = createStore({ unread: 0 });
+store.subscribeField("unread", (next, previous) => console.log(previous, next));
+
+store.batch(() => {
+  for (const count of [1, 2, 1]) {
+    store.commit((state) => ({ unread: state.unread + count }));
+  }
+});
+// One notification: 0, 4.`} />
+        <p>Nested batches join the outer batch. Writes completed before an exception are published, and the original error propagates. An async callback groups writes only up to its first <code>await</code>. Subscribers added inside the batch receive the final change relative to its starting snapshot.</p>
       </>),
       section("field-subscriptions", "Subscribe to one field", <>
         <p>Use <code>subscribeField(key, listener)</code> when your listener needs one top-level value. A change to <code>status</code> skips title subscribers entirely. Direct subscriptions receive visible optimistic writes and rollbacks when they change the field.</p>
@@ -292,6 +338,10 @@ export const docPages = {
         <CodeBlock lang="tsx" label="App.tsx · Field subscriptions" code={reactFieldSubscription} />
         <p>These hooks require React Statelane 0.2.0 or later. In Next.js, keep a request-specific store inside the provider and seed it from server data.</p>
       </>),
+      section("react-batches", "Apply a burst in React", <>
+        <p>Save this example as <code>App.tsx</code>. Click the unread counter to apply three separate messages that add up to four unread issues. The store notifies the field hook once.</p>
+        <CodeBlock lang="tsx" label="App.tsx · Batched issue feed" code={batchedFeed} />
+      </>),
       section("react-field-board", "Use field subscriptions on an issue board", <>
         <p>Add <code>issue-board.tsx</code> next to <code>App.tsx</code>. The board is keyed by issue ID, so each row can use <code>useField(id)</code>. Use a selector for the open count because it reads across the whole board.</p>
         <CodeBlock lang="tsx" label="issue-board.tsx" code={issueBoardClient} />
@@ -322,6 +372,14 @@ export const docPages = {
         <p>Keep the store instance inside the provider and pass the same initial data through server rendering and hydration. The React adapter reads <code>getInitialSnapshot()</code> during both phases.</p>
         <p>Use <Link href="/docs/persistence/">the persistence hook</Link> for browser-only preferences. It reads storage in an effect after hydration, then applies the selected fields.</p>
         <p><Link href="/docs/react/#react-fields">Direct field hooks</Link> also read the initial server seed during hydration. The runnable Next.js editor uses them to subscribe to the title and status separately.</p>
+      </>),
+      section("next-batches", "Batch messages in a client provider", <>
+        <p>Save the <Link href="/docs/react/#react-batches">React issue feed</Link> as <code>app/issue-feed.tsx</code> and use it from a Server Component. The server seeds the unread count and the client groups later writes.</p>
+        <CodeBlock lang="tsx" label="app/page.tsx · Batched issue feed" code={`import IssueFeed from "./issue-feed";
+
+export default function Page() {
+  return <IssueFeed unread={3} />;
+}`} />
       </>),
       section("next-field-board", "Seed a field-subscribed issue board", <>
         <p>Add both files to <code>app/field-board/</code> and open <code>/field-board</code>. The Server Component passes issue data as props. The Client Component creates the provider, subscribes each row to its issue, and handles edits after hydration.</p>
@@ -366,6 +424,18 @@ export const docPages = {
         <p>Use <code>beginOptimistic</code> when your app needs to decide when a save is settled. Its <code>confirm()</code> and <code>rollback()</code> methods return <code>true</code> on first settlement and <code>false</code> on subsequent calls.</p>
         <CodeBlock label="settle-an-edit.ts" code={settleEdit} />
       </>),
+      section("inspect-saves", "Inspect optimistic saves", <>
+        <p>In React Statelane 0.3.0+, <code>subscribeOptimistic</code> reports each edit’s start and settlement with a store-local ID, the original field names, and the fields where the edit was still involved. An older save can settle with an empty <code>activeFields</code> list when a newer write has superseded it.</p>
+        <CodeBlock label="inspect-saves.ts" code={`import { createStore } from "react-statelane";
+const store = createStore({ title: "Draft" });
+const stop = store.subscribeOptimistic(console.log);
+const first = store.beginOptimistic({ title: "Ready" });
+const second = store.beginOptimistic({ title: "Shipped" });
+second.confirm();
+first.rollback(); // Edit 1 rolls back with activeFields: [].
+stop();`} />
+        <p>The events contain field names and lifecycle metadata. Each edit reports its events in order, including inside a batch. See the event inspector under the <Link href="/#design">homepage walkthrough</Link>.</p>
+      </>),
     ],
   },
   persistence: {
@@ -389,6 +459,28 @@ export const docPages = {
       section("confirmed-state", "Persist confirmed values", <>
         <p>A pending value stays in memory until the edit is confirmed. If a newer pending value is visible, the confirmed value still reaches storage. This prevents a rejected change from appearing again after reload.</p>
       </>),
+      section("sync-tabs", "Sync preferences across tabs", <>
+        <p>Open this page in two tabs of the same browser and toggle the preference. Each tab reads the current stored value and applies the permitted confirmed fields.</p>
+        <CrossTabPreview />
+        <CodeBlock label="sync-tab-preferences.ts" code={`import { createStore, persistStore } from "react-statelane";
+const store = createStore({ compact: false });
+
+export const stop = persistStore(store, {
+  key: "board-preferences",
+  keys: ["compact"],
+  version: 1,
+  syncTabs: true,
+  storage: () => window.localStorage,
+  parse(data) {
+    if (typeof data !== "object" || data === null ||
+        !("compact" in data) || typeof data.compact !== "boolean") {
+      throw new Error("Invalid layout preference");
+    }
+    return { compact: data.compact };
+  },
+});`} />
+        <p><code>syncTabs</code> is opt-in in 0.3.0+. In React or Next.js, pass the same options to <code>useStorePersistence</code> in a Client Component to attach after hydration. The latest valid stored envelope wins. Deleting the envelope leaves current values in memory.</p>
+      </>),
     ],
   },
   api: {
@@ -402,6 +494,7 @@ export const docPages = {
           <dt><code>getInitialSnapshot()</code></dt><dd>The stable snapshot created at initialization.</dd>
           <dt><code>getConfirmedSnapshot()</code></dt><dd>The snapshot of ordinary commits and confirmed edits.</dd>
           <dt><code>commit(patchOrUpdater)</code></dt><dd>Apply an atomic top-level patch and return <code>void</code>. An updater reads the current visible state.</dd>
+          <dt><code>batch(callback)</code></dt><dd>Return the callback's result and group synchronous writes into a final notification for each changed channel. See <Link href="/docs/store/#batches">batching examples</Link>.</dd>
           <dt><code>subscribe(listener)</code></dt><dd>Observe visible snapshot changes. The listener receives <code>(next, previous)</code>. Returns an unsubscribe function.</dd>
           <dt><code>subscribeConfirmed(listener)</code></dt><dd>Observe confirmed snapshot changes with the same listener arguments and cleanup function.</dd>
           <dt><code>subscribeSelector(selector, listener, isEqual?)</code></dt><dd>Observe changes to a selected value and return an unsubscribe function. Equality defaults to <code>Object.is</code>.</dd>
@@ -414,6 +507,7 @@ export const docPages = {
         <dl>
           <dt><code>runOptimistic(store, patchOrUpdater, operation)</code></dt><dd>Apply the patch immediately, confirm on success, and return the awaited operation result. Rolls back and rejects with the original error on failure. Added in 0.2.0.</dd>
           <dt><code>beginOptimistic(patchOrUpdater)</code></dt><dd>Apply a tentative patch and return its <code>OptimisticEdit</code> handle.</dd>
+          <dt><code>subscribeOptimistic(listener)</code></dt><dd>Observe the lifecycle of individual edits. Returns an unsubscribe function. See the <Link href="/docs/optimistic-updates/#inspect-saves">inspector guide</Link>.</dd>
           <dt><code>edit.confirm()</code></dt><dd>Confirm the write wherever it still applies. Returns <code>true</code> on the first settlement and <code>false</code> if the handle was already settled.</dd>
           <dt><code>edit.rollback()</code></dt><dd>Remove the write from the pending state and reveal the surviving value. Returns the same settlement status as <code>confirm()</code>.</dd>
         </dl>
@@ -436,6 +530,7 @@ export const docPages = {
       section("persistence-api", "Persistence options", <>
         <p><code>persistStore(store, options)</code> restores data immediately and tracks future confirmed changes. It returns a cleanup function.</p>
         <dl>
+          <dt><code>syncTabs</code></dt><dd>Opt into matching browser storage events. See <Link href="/docs/persistence/#sync-tabs">cross-tab preferences</Link>.</dd>
           <dt><code>key</code> · <code>keys</code> · <code>version</code></dt><dd>The storage identifier, allowed top-level fields, and nonnegative schema version.</dd>
           <dt><code>storage()</code></dt><dd>Return a <code>StateStorage</code> adapter with synchronous <code>getItem</code> and <code>setItem</code>.</dd>
           <dt><code>parse(data)</code></dt><dd>Validate saved data and return a patch for the configured fields.</dd>
@@ -455,5 +550,10 @@ export const docPages = {
         <CodeBlock label="typed-store.ts" code={typedStore} />
       </>),
     ],
+  },
+  changelog: {
+    title: "Changelog",
+    description: "Release history and unreleased changes for React Statelane.",
+    sections: changelogSections,
   },
 };
