@@ -4,6 +4,7 @@ import { HomeLink } from "./home-link.jsx";
 import { ThemeToggle } from "./theme-toggle.jsx";
 
 const sourceUrl = "https://github.com/Deepraj-dev/react-statelane";
+const npmUrl = "https://www.npmjs.com/package/react-statelane";
 
 export function SiteHeader({ docs = false, benchmarks = false }) {
   return (
@@ -18,7 +19,10 @@ export function SiteHeader({ docs = false, benchmarks = false }) {
             <Link href="/benchmarks/" aria-current={benchmarks ? "page" : undefined}>Benchmarks</Link>
           </nav>
           <div className="header-actions">
-            <a className="header-source" href={sourceUrl}><GitFork size={17} aria-hidden="true" /><span>GitHub</span></a>
+            <div className="header-links">
+              <a className="header-link" href={sourceUrl}><GitFork size={17} aria-hidden="true" /><span>GitHub</span></a>
+              <a className="header-link" href={npmUrl}>npm</a>
+            </div>
             <ThemeToggle />
           </div>
         </div>

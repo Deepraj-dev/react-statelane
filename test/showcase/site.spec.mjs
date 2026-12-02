@@ -499,6 +499,7 @@ test("reduced motion keeps navigation and the docs drawer immediate", async ({ p
 
 for (const viewport of [
   { width: 320, height: 568 },
+  { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
   { width: 844, height: 390 },
@@ -516,6 +517,24 @@ for (const viewport of [
       const githubBounds = await github.boundingBox();
       expect(githubBounds.y).toBeGreaterThanOrEqual(8);
       expect(githubBounds.height).toBeGreaterThanOrEqual(44);
+      const npm = page.getByRole("banner").getByRole("link", { name: "npm", exact: true });
+      await expect(npm).toHaveAttribute("href", "https://www.npmjs.com/package/react-statelane");
+      await expect(npm).toBeInViewport({ ratio: 1 });
+      const npmBounds = await npm.boundingBox();
+      expect(npmBounds.width).toBeGreaterThanOrEqual(44);
+      expect(npmBounds.height).toBeGreaterThanOrEqual(44);
+      expect(npmBounds.y).toBe(githubBounds.y);
+      expect(npmBounds.x - (githubBounds.x + githubBounds.width)).toBeGreaterThan(0);
+      expect(npmBounds.x - (githubBounds.x + githubBounds.width)).toBeLessThanOrEqual(12);
+      const brand = page.getByRole("banner").getByRole("link", { name: "React Statelane home" });
+      const brandBounds = await brand.boundingBox();
+      expect(brandBounds.x + brandBounds.width).toBeLessThan(githubBounds.x);
+      const brandText = brand.getByText("React Statelane", { exact: true });
+      expect(await brandText.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return text.getClientRects().length;
+      })).toBe(1);
       await expect(page.locator(".cursor-trail")).toBeHidden();
       const theme = page.getByRole("button", { name: "Switch to light mode" });
       expect((await theme.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -532,6 +551,7 @@ for (const viewport of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
 
       await page.goto("/docs/");
+      await expect(npm).toBeVisible();
       const menu = page.getByRole("button", { name: "Browse docs" });
       if (viewport.width <= 880) await menu.click();
       await page.getByRole("navigation", { name: "Documentation navigation" }).getByRole("link", { name: "React bindings" }).click();
